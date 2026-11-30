@@ -11,5 +11,9 @@
     "lint": "node scripts/py.mjs -m ruff check .",
     "test": "node scripts/py.mjs -m pytest",
     "check": "npm run lint && npm test"
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.8",
+    "@neon/env": "^2.1.11"
   }
 }
