@@ -380,6 +380,56 @@ def test_grounding_word_forms_do_not_hide_a_different_name():
     assert "new name: JSON" in out.flag_reasons
 
 
+def test_grounding_flags_number_found_only_inside_a_longer_resume_number():
+    resume = "Experience\n- Raised test coverage to 120% in 2023\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- Raised test coverage to 120% in 2023",
+        revised="- Raised test coverage 20% across 3 services in 2023",
+        reason="test",
+    )
+    out = grounding.flag(suggestion, resume, [])
+
+    assert "new number: 20%" in out.flag_reasons
+    assert "new number: 3" in out.flag_reasons
+    assert "new number: 2023" not in out.flag_reasons
+
+
+def test_grounding_flags_name_found_only_inside_a_longer_resume_word():
+    resume = "Experience\n- Built web apps in JavaScript\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- Built web apps in JavaScript",
+        revised="- Built web apps in JavaScript and Java",
+        reason="test",
+    )
+    out = grounding.flag(suggestion, resume, [])
+
+    assert out.flag_reasons == ["new name: Java"]
+
+
+def test_grounding_matches_skills_on_whole_words():
+    resume = "Experience\n- Built reporting on PostgreSQL\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- Built reporting on PostgreSQL",
+        revised="- Built good reporting on PostgreSQL using SQL",
+        reason="test",
+    )
+    out = grounding.flag(suggestion, resume, ["SQL", "Go"])
+
+    assert "new skill: SQL" in out.flag_reasons
+    assert "new skill: Go" not in out.flag_reasons
+
+
+def test_grounding_reports_a_new_skill_once_whatever_its_case():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python on Kubernetes"), RESUME, ["kubernetes"]
+    )
+
+    assert out.flag_reasons == ["new skill: kubernetes"]
+
+
 def test_grounding_empty_revision_is_not_flagged():
     suggestion = SuggestionDraft(
         section="experience",
