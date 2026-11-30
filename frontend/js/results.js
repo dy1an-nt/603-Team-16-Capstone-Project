@@ -12,12 +12,8 @@ function getJobDescription() {
     return jobInput.value.trim();
 }
 
-//send text from job description box to mock analysis when enabled, otherwise request real analysis
+//request analysis
 async function requestAnalysis(resumeId, jobDescription) {
-    // mock-analysis.js is temporary, so do not fail when it has been removed.
-    if (typeof mockAnalysis !== "undefined" && mockAnalysis.enabled === true) {
-        return await mockAnalysis.create(resumeId, jobDescription);
-    }
     return await api.createAnalysis(resumeId, jobDescription);
 }
 
@@ -36,6 +32,29 @@ function displayAnalysis(analysis) {
         const matchScore = document.createElement("h3");
         matchScore.textContent = `Job match score: ${analysis.match_score}/100`;
         resultsBody.append(matchScore);
+    }
+
+    // show matched and missing keywords for job matching results
+    if (analysis.keywords) {
+        const matchedHeading = document.createElement("h3");
+        matchedHeading.textContent = "Matched keywords";
+        resultsBody.append(matchedHeading);
+
+        const matchedKeywords = document.createElement("p");
+        matchedKeywords.textContent = analysis.keywords.matched.length > 0
+            ? analysis.keywords.matched.join(", ")
+            : "No matching keywords found.";
+        resultsBody.append(matchedKeywords);
+
+        const missingHeading = document.createElement("h3");
+        missingHeading.textContent = "Missing keywords";
+        resultsBody.append(missingHeading);
+
+        const missingKeywords = document.createElement("p");
+        missingKeywords.textContent = analysis.keywords.missing.length > 0
+            ? analysis.keywords.missing.join(", ")
+            : "No missing keywords.";
+        resultsBody.append(missingKeywords);
     }
 
     const issuesHeading = document.createElement("h3");
