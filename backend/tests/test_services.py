@@ -306,21 +306,36 @@ def _rewrite(revised: str) -> SuggestionDraft:
 
 
 def test_grounding_ignores_period_after_known_name():
+    # Guard: the regex's trailing word boundary already drops the period.
     out = grounding.flag(_rewrite("- Built REST APIs in Python and PostgreSQL."), RESUME, [])
 
     assert not out.flagged
 
 
-def test_grounding_matches_resume_words_ignoring_case():
-    resume = "Experience\n- built backend services in python\n"
+def test_grounding_matches_sentence_opener_to_lowercase_resume_word():
+    resume = "Experience\n- built backend services in Python\n"
     suggestion = SuggestionDraft(
         section="experience",
-        original="- built backend services in python",
-        revised="- Built Backend Services in Python",
+        original="- built backend services in Python",
+        revised="- Backend services built in Python",
         reason="test",
     )
 
     assert not grounding.flag(suggestion, resume, []).flagged
+
+
+def test_grounding_flags_name_that_is_only_lowercase_in_resume():
+    resume = "Experience\n- Paged on call to react to incidents with my team\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- Paged on call to react to incidents with my team",
+        revised="- Built dashboards in React and shared them on Teams",
+        reason="test",
+    )
+    out = grounding.flag(suggestion, resume, [])
+
+    assert "new name: React" in out.flag_reasons
+    assert "new name: Teams" in out.flag_reasons
 
 
 def test_grounding_skips_common_word_starting_a_later_sentence():
@@ -359,7 +374,7 @@ def test_grounding_still_flags_new_names_mid_sentence_and_after_a_period():
 
 
 def test_grounding_word_forms_do_not_hide_a_different_name():
-    # "JSON" is not a form of "JS", and "Javas" is not in the resume.
+    # "JSON" is not "JS" plus one of the allowed endings.
     out = grounding.flag(_rewrite("- Built REST APIs in Python returning JSON"), RESUME, [])
 
     assert "new name: JSON" in out.flag_reasons
