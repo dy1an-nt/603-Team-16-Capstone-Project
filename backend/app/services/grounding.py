@@ -4,11 +4,32 @@ import re
 
 from app.schemas import Suggestion, SuggestionDraft
 
-NUMBER = re.compile(r"\d+(?:[.,]\d+)*%?")
-PROPER_NOUN = re.compile(r"\b[A-Z][a-zA-Z0-9+#.]+\b")
+# A number with an optional %, "x" or K/M/B magnitude, so "$1.5B" is not
+# covered by "$1.5M".
+NUMBER = re.compile(r"\d+(?:[.,]\d+)*(?:%|[xXkKmMbB](?![^\W\d_]))?")
+NUMBER_SUFFIXES = "%xXkKmMbB"
+# Spelled-out counts, compared by value so "three" matches "3" and
+# "twenty-five" matches "25". A lone "one" is left out because "one of" rarely
+# states a count.
+ONES = "one two three four five six seven eight nine".split()
+TEENS = "ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+NUMBER_WORDS = (
+    {word: value for value, word in enumerate(ONES, 1)}
+    | {word: value for value, word in enumerate(TEENS, 10)}
+    | {word: value * 10 for value, word in enumerate(TENS, 2)}
+    | {"dozen": 12}
+)
+NUMBER_WORD = re.compile(
+    rf"\b(?:(?P<tens>{'|'.join(TENS)})[- ](?P<ones>{'|'.join(ONES)})"
+    rf"|(?P<word>{'|'.join(w for w in NUMBER_WORDS if w != 'one')}))\b",
+    re.IGNORECASE,
+)
+# A word that may be a name: Unicode letters ("Nestl\u00e9"), a leading period
+# (".NET") and a trailing + or # ("C++", "C#"). It may not start inside another
+# word, so "js" in "Node.js" is not a word of its own.
+WORD_TOKEN = re.compile(r"(?<![\w+#])(?<!\w\.)(?:(?<!\.)\.)?[^\W\d_](?:[\w+#.]*[\w+#])?")
 BULLET = "-*\u2022 \t"
-WORD = re.compile(r"[a-z0-9+#.]+")
-CASED_WORD = re.compile(r"[A-Za-z0-9+#.]+")
 SENTENCE_END = ".!?:;\n"
 # A capitalized word counts as already in the resume when adding or dropping one
 # of these endings gives a resume word with the same case ("APIs" <-> "API",
@@ -36,25 +57,40 @@ COMMON_FIRST_WORDS = frozenset("""
 """.split())
 
 
+def _numbers(text: str) -> list[tuple[str, str]]:
+    """Each number in `text` as (text as written, value to compare)."""
+    found = [(n, n) for n in NUMBER.findall(text)]
+    for m in NUMBER_WORD.finditer(text):
+        if m["tens"]:
+            value = NUMBER_WORDS[m["tens"].lower()] + NUMBER_WORDS[m["ones"].lower()]
+        else:
+            value = NUMBER_WORDS[m["word"].lower()]
+        found.append((m.group(0), str(value)))
+    return found
+
+
 def _new_numbers(revised: str, original_resume: str) -> list[str]:
     # Compare whole numbers, so "3" is not found inside "2023". A resume "40%"
-    # also covers a plain "40" in the rewrite.
-    known = set(NUMBER.findall(original_resume))
-    known |= {n.rstrip("%") for n in known}
-    return sorted({n for n in NUMBER.findall(revised) if n not in known})
+    # or "1.5M" also covers a plain "40" or "1.5" in the rewrite.
+    known = {value for _, value in _numbers(original_resume)}
+    known |= {n.rstrip(NUMBER_SUFFIXES) for n in known}
+    return sorted({shown for shown, value in _numbers(revised) if value not in known})
 
 
 def _skill_pattern(skill: str) -> re.Pattern[str]:
     # Whole words only, so "go" is not found in "good" or "sql" in "postgresql".
-    # A WORD_ENDINGS form also counts ("microservices", "dockerized"). Short
-    # skills get no ending, so "C" does not match "CS", and "es" follows only
-    # s, x, z, ch or sh, so "Go" does not match "goes".
-    endings = ""
+    # Case is ignored, and an -ize or -ful form also counts ("dockerized").
+    # A plural counts only in the skill's own case, so "microservices" matches
+    # "microservice" but "reacts" does not match "React". Short skills get no
+    # ending, so "C" does not match "CS", and "es" follows only s, x, z, ch or
+    # sh, so "Go" does not match "goes".
+    base = re.escape(skill)
+    body = f"(?i:{base})"
     if len(skill) >= 3:
-        plural_es = re.search(r"(?:[sxz]|ch|sh)$", skill, re.IGNORECASE)
-        allowed = [e for e in WORD_ENDINGS if e != "es" or plural_es]
-        endings = "(?:" + "|".join(allowed) + ")?"
-    return re.compile(r"(?<![\w+#.])" + re.escape(skill) + endings + r"(?![\w+#])", re.IGNORECASE)
+        derived = "|".join(e for e in WORD_ENDINGS if e not in ("s", "es"))
+        plural = "es|s" if re.search(r"(?:[sxz]|ch|sh)$", skill, re.IGNORECASE) else "s"
+        body = f"(?i:{base}(?:{derived})?)|{base}(?:{plural})"
+    return re.compile(rf"(?<![\w+#.])(?:{body})(?![\w+#])")
 
 
 def _in_resume(
@@ -63,7 +99,7 @@ def _in_resume(
     lower_resume_words: set[str],
     starts_sentence: bool,
 ) -> bool:
-    word = noun.rstrip(".")
+    word = noun.lstrip(".")
     forms = {word} | {
         word[: -len(end)] for end in WORD_ENDINGS if word.endswith(end) and len(word) > len(end) + 1
     }
@@ -85,24 +121,31 @@ def flag(suggestion: SuggestionDraft, original_resume: str, skills: list[str]) -
     for n in _new_numbers(suggestion.revised, original_resume):
         reasons.append(f"new number: {n}")
 
+    # The job's required and preferred skills can overlap, so count each once.
+    unique_skills: dict[str, str] = {}
+    for skill in skills:
+        if skill.strip():
+            unique_skills.setdefault(skill.strip().lower(), skill.strip())
+
     # Where flagged skills sit in the rewrite, so their words ("Google" in
     # "Google Cloud") are not reported again as new names.
     skill_spans: list[tuple[int, int]] = []
-    for skill in skills:
+    for skill in unique_skills.values():
         pattern = _skill_pattern(skill)
         found = [m.span() for m in pattern.finditer(suggestion.revised)]
         if found and not pattern.search(original_resume):
             reasons.append(f"new skill: {skill}")
             skill_spans.extend(found)
 
-    lower_resume = original_resume.lower()
-
-    # Strip both ends so ".NET" in the resume covers the "NET" that PROPER_NOUN finds.
-    resume_words = {w.strip(".") for w in CASED_WORD.findall(original_resume)}
-    lower_resume_words = {w.strip(".") for w in WORD.findall(lower_resume)}
+    resume_words = {w.lstrip(".") for w in WORD_TOKEN.findall(original_resume)}
+    lower_resume_words = {w.lower() for w in resume_words}
     new_names: set[str] = set()
-    for match in PROPER_NOUN.finditer(suggestion.revised):
+    for match in WORD_TOKEN.finditer(suggestion.revised):
         noun = match.group(0)
+        # A name has a capital letter somewhere ("iOS", "eBay") and at least two
+        # letters, so "I" and "A" are not names.
+        if len(noun.lstrip(".")) < 2 or not any(c.isupper() for c in noun):
+            continue
         starts = _starts_sentence(suggestion.revised, match.start())
         if _in_resume(noun, resume_words, lower_resume_words, starts):
             continue

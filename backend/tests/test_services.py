@@ -550,6 +550,74 @@ def test_grounding_matches_name_with_leading_period():
     assert not grounding.flag(suggestion, resume, []).flagged
 
 
+def test_grounding_lowercase_verb_is_not_a_plural_skill():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python; the service reacts to alerts"), RESUME, ["React"]
+    )
+
+    assert not out.flagged
+
+
+def test_grounding_checks_spelled_out_numbers():
+    resume = "Experience\n- Built REST APIs in Python for 3 teams and 25 users\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- Built REST APIs in Python for 3 teams and 25 users",
+        revised="- Built REST APIs in Python for three teams, twenty-five users and five offices",
+        reason="test",
+    )
+
+    assert grounding.flag(suggestion, resume, []).flag_reasons == ["new number: five"]
+
+
+def test_grounding_checks_number_magnitude_suffix():
+    resume = "Experience\n- Managed a $1.5M budget in Python\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- Managed a $1.5M budget in Python",
+        revised="- Managed a $1.5B budget in Python, about 1.5 million dollars",
+        reason="test",
+    )
+
+    assert grounding.flag(suggestion, resume, []).flag_reasons == ["new number: 1.5B"]
+
+
+def test_grounding_flags_names_ending_in_symbols():
+    out = grounding.flag(_rewrite("- Built REST APIs in Python, C++ and C#"), RESUME, [])
+
+    assert out.flag_reasons == ["new name: C#", "new name: C++"]
+
+
+def test_grounding_flags_names_with_a_lowercase_first_letter():
+    out = grounding.flag(_rewrite("- Built REST APIs in Python for iOS and eBay"), RESUME, [])
+
+    assert out.flag_reasons == ["new name: eBay", "new name: iOS"]
+
+
+def test_grounding_flags_names_with_accented_letters():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python at Nestl\u00e9 in Z\u00fcrich"), RESUME, []
+    )
+
+    assert out.flag_reasons == ["new name: Nestl\u00e9", "new name: Z\u00fcrich"]
+
+
+def test_grounding_reports_leading_period_in_new_name():
+    out = grounding.flag(_rewrite("- Built REST APIs in Python on .NET"), RESUME, [])
+
+    assert out.flag_reasons == ["new name: .NET"]
+
+
+def test_grounding_dedups_and_trims_the_skills_list():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python on Kubernetes"),
+        RESUME,
+        ["Kubernetes", "kubernetes", " Kubernetes ", ""],
+    )
+
+    assert out.flag_reasons == ["new skill: Kubernetes"]
+
+
 def test_grounding_empty_revision_is_not_flagged():
     suggestion = SuggestionDraft(
         section="experience",
