@@ -44,7 +44,15 @@ def _new_numbers(revised: str, original_resume: str) -> list[str]:
 
 def _skill_pattern(skill: str) -> re.Pattern[str]:
     # Whole words only, so "go" is not found in "good" or "sql" in "postgresql".
-    return re.compile(r"(?<![\w+#.])" + re.escape(skill) + r"(?![\w+#])", re.IGNORECASE)
+    # A plural also counts ("microservices"). Short skills get no plural, so
+    # "C" does not match "CS", and "es" follows only s, x, z, ch or sh, so
+    # "Go" does not match "goes".
+    plural = ""
+    if len(skill) >= 3:
+        plural = "(?:es)?" if re.search(r"(?:[sxz]|ch|sh)$", skill, re.IGNORECASE) else "s?"
+    return re.compile(
+        r"(?<![\w+#.])" + re.escape(skill) + plural + r"(?![\w+#])", re.IGNORECASE
+    )
 
 
 def _in_resume(

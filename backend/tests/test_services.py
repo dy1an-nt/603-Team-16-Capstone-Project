@@ -436,6 +436,40 @@ def test_grounding_matches_skills_on_whole_words():
     assert "new skill: Go" not in out.flag_reasons
 
 
+def test_grounding_matches_lowercase_plural_of_a_skill():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python as microservices with regexes"),
+        RESUME,
+        ["microservice", "regex"],
+    )
+
+    assert "new skill: microservice" in out.flag_reasons
+    assert "new skill: regex" in out.flag_reasons
+
+
+def test_grounding_plural_in_resume_covers_singular_skill():
+    resume = "Experience\n- Split a monolith into microservices\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- Split a monolith into microservices",
+        revised="- Split a monolith into one microservice per team",
+        reason="test",
+    )
+
+    assert not grounding.flag(suggestion, resume, ["microservice"]).flagged
+
+
+def test_grounding_plural_rule_skips_short_skills_and_goes():
+    # "goes" is not a plural of "Go", and "CS" is not a plural of "C".
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python; work goes out to CS students"),
+        RESUME,
+        ["Go", "C"],
+    )
+
+    assert not any(r.startswith("new skill") for r in out.flag_reasons)
+
+
 def test_grounding_reports_a_new_skill_once_whatever_its_case():
     out = grounding.flag(
         _rewrite("- Built REST APIs in Python on Kubernetes"), RESUME, ["kubernetes"]
