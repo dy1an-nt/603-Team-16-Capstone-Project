@@ -380,6 +380,356 @@ def test_grounding_word_forms_do_not_hide_a_different_name():
     assert "new name: JSON" in out.flag_reasons
 
 
+def test_grounding_flags_number_found_only_inside_a_longer_resume_number():
+    resume = "Experience\n- Raised test coverage to 120% in 2023\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- Raised test coverage to 120% in 2023",
+        revised="- Raised test coverage 20% across 3 services in 2023",
+        reason="test",
+    )
+    out = grounding.flag(suggestion, resume, [])
+
+    assert "new number: 20%" in out.flag_reasons
+    assert "new number: 3" in out.flag_reasons
+    assert "new number: 2023" not in out.flag_reasons
+
+
+def test_grounding_reads_comma_grouped_number_as_one_number():
+    # "2,500,000" must not split into "2,500" and "000", which the resume has.
+    resume = "Experience\n- Grew sign-ups to 2,500 users on a $2,000,000 budget\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- Grew sign-ups to 2,500 users on a $2,000,000 budget",
+        revised="- Grew sign-ups to 2,500,000 users on a $2,000,000 budget",
+        reason="test",
+    )
+    out = grounding.flag(suggestion, resume, [])
+
+    assert out.flag_reasons == ["new number: 2,500,000"]
+
+
+def test_grounding_flags_name_found_only_inside_a_longer_resume_word():
+    resume = "Experience\n- Built web apps in JavaScript\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- Built web apps in JavaScript",
+        revised="- Built web apps in JavaScript and Java",
+        reason="test",
+    )
+    out = grounding.flag(suggestion, resume, [])
+
+    assert out.flag_reasons == ["new name: Java"]
+
+
+def test_grounding_matches_skills_on_whole_words():
+    resume = "Experience\n- Built reporting on PostgreSQL\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- Built reporting on PostgreSQL",
+        revised="- Built good reporting on PostgreSQL using SQL",
+        reason="test",
+    )
+    out = grounding.flag(suggestion, resume, ["SQL", "Go"])
+
+    assert "new skill: SQL" in out.flag_reasons
+    assert "new skill: Go" not in out.flag_reasons
+
+
+def test_grounding_matches_lowercase_plural_of_a_skill():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python as microservices with regexes"),
+        RESUME,
+        ["microservice", "regex"],
+    )
+
+    assert "new skill: microservice" in out.flag_reasons
+    assert "new skill: regex" in out.flag_reasons
+
+
+def test_grounding_plural_in_resume_covers_singular_skill():
+    resume = "Experience\n- Split a monolith into microservices\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- Split a monolith into microservices",
+        revised="- Split a monolith into one microservice per team",
+        reason="test",
+    )
+
+    assert not grounding.flag(suggestion, resume, ["microservice"]).flagged
+
+
+def test_grounding_plural_rule_skips_short_skills_and_goes():
+    # "goes" is not a plural of "Go", and "CS" is not a plural of "C".
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python; work goes out to CS students"),
+        RESUME,
+        ["Go", "C"],
+    )
+
+    assert not any(r.startswith("new skill") for r in out.flag_reasons)
+
+
+def test_grounding_matches_ize_form_of_a_skill():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python, dockerized for deploys"), RESUME, ["docker"]
+    )
+
+    assert out.flag_reasons == ["new skill: docker"]
+
+
+def test_grounding_ize_form_in_resume_covers_the_skill():
+    resume = "Experience\n- Dockerized the Python app\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- Dockerized the Python app",
+        revised="- Deployed the Python app with Docker",
+        reason="test",
+    )
+
+    assert not grounding.flag(suggestion, resume, ["Docker"]).flagged
+
+
+def test_grounding_skill_endings_skip_ed_and_ing():
+    # "reacted" is not React and "going" is not Go.
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python, reacted fast and kept going"),
+        RESUME,
+        ["React", "Go"],
+    )
+
+    assert not out.flagged
+
+
+def test_grounding_reports_a_new_skill_once_whatever_its_case():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python on Kubernetes"), RESUME, ["kubernetes"]
+    )
+
+    assert out.flag_reasons == ["new skill: kubernetes"]
+
+
+def test_grounding_does_not_repeat_a_multi_word_skill_as_names():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python on Google Cloud"), RESUME, ["Google Cloud"]
+    )
+
+    assert out.flag_reasons == ["new skill: Google Cloud"]
+
+
+def test_grounding_still_flags_a_skill_word_used_on_its_own():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs at Google in Python on Google Cloud"), RESUME, ["Google Cloud"]
+    )
+
+    assert out.flag_reasons == ["new skill: Google Cloud", "new name: Google"]
+
+
+def test_grounding_added_ending_needs_matching_case():
+    # "goes" in the resume must not cover "Go" opening a sentence.
+    resume = "Experience\n- Shipped a release that goes out weekly\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- Shipped a release that goes out weekly",
+        revised="- Go services shipped a release weekly",
+        reason="test",
+    )
+
+    assert "new name: Go" in grounding.flag(suggestion, resume, []).flag_reasons
+
+
+def test_grounding_matches_name_with_leading_period():
+    resume = "Experience\n- Built web apps on .NET\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- Built web apps on .NET",
+        revised="- Built and tested web apps on .NET",
+        reason="test",
+    )
+
+    assert not grounding.flag(suggestion, resume, []).flagged
+
+
+def test_grounding_lowercase_verb_is_not_a_plural_skill():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python; the service reacts to alerts"), RESUME, ["React"]
+    )
+
+    assert not out.flagged
+
+
+def test_grounding_matches_lowercase_plural_of_a_title_case_skill():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python as microservices"), RESUME, ["Microservice"]
+    )
+
+    assert out.flag_reasons == ["new skill: Microservice"]
+
+
+def test_grounding_verb_skills_need_a_capital():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python; we react to alerts, excel at uptime and go live"),
+        RESUME,
+        ["React", "Excel", "Go"],
+    )
+    assert not out.flagged
+
+    out = grounding.flag(_rewrite("- Built REST APIs in Python and React"), RESUME, ["React"])
+    assert out.flag_reasons == ["new skill: React"]
+
+
+def test_grounding_number_word_inside_a_name_is_not_a_number():
+    out = grounding.flag(_rewrite("- Built REST APIs in Python and Three.js"), RESUME, [])
+
+    assert out.flag_reasons == ["new name: Three.js"]
+
+
+def test_grounding_magnitude_suffix_ignores_case():
+    resume = "Experience\n- Managed a $1.5M budget in Python\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- Managed a $1.5M budget in Python",
+        revised="- Managed a $1.5m budget in Python",
+        reason="test",
+    )
+
+    assert not grounding.flag(suggestion, resume, []).flagged
+
+
+def test_grounding_checks_spelled_out_numbers():
+    resume = "Experience\n- Built REST APIs in Python for 3 teams and 25 users\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- Built REST APIs in Python for 3 teams and 25 users",
+        revised="- Built REST APIs in Python for three teams, twenty-five users and five offices",
+        reason="test",
+    )
+
+    assert grounding.flag(suggestion, resume, []).flag_reasons == ["new number: five"]
+
+
+def test_grounding_checks_number_magnitude_suffix():
+    resume = "Experience\n- Managed a $1.5M budget in Python\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- Managed a $1.5M budget in Python",
+        revised="- Managed a $1.5B budget in Python, about 1.5 million dollars",
+        reason="test",
+    )
+
+    assert grounding.flag(suggestion, resume, []).flag_reasons == ["new number: 1.5B"]
+
+
+def test_grounding_flags_names_ending_in_symbols():
+    out = grounding.flag(_rewrite("- Built REST APIs in Python, C++ and C#"), RESUME, [])
+
+    assert out.flag_reasons == ["new name: C#", "new name: C++"]
+
+
+def test_grounding_flags_names_with_a_lowercase_first_letter():
+    out = grounding.flag(_rewrite("- Built REST APIs in Python for iOS and eBay"), RESUME, [])
+
+    assert out.flag_reasons == ["new name: eBay", "new name: iOS"]
+
+
+def test_grounding_flags_names_with_accented_letters():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python at Nestl\u00e9 in Z\u00fcrich"), RESUME, []
+    )
+
+    assert out.flag_reasons == ["new name: Nestl\u00e9", "new name: Z\u00fcrich"]
+
+
+def test_grounding_reports_leading_period_in_new_name():
+    out = grounding.flag(_rewrite("- Built REST APIs in Python on .NET"), RESUME, [])
+
+    assert out.flag_reasons == ["new name: .NET"]
+
+
+def test_grounding_dedups_and_trims_the_skills_list():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python on Kubernetes"),
+        RESUME,
+        ["Kubernetes", "kubernetes", " Kubernetes ", ""],
+    )
+
+    assert out.flag_reasons == ["new skill: Kubernetes"]
+
+
+def test_grounding_lowercase_verb_skill_after_in_or_using_is_the_skill():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python, services in go and dashboards using react"),
+        RESUME,
+        ["Go", "React"],
+    )
+
+    assert out.flag_reasons == ["new skill: Go", "new skill: React"]
+
+
+def test_grounding_common_word_skills_need_a_capital():
+    out = grounding.flag(
+        _rewrite(
+            "- Built REST APIs in Python for teams across the office, a puppet of none,"
+            " in jest, with express approval and swift action"
+        ),
+        RESUME,
+        ["Teams", "Office", "Puppet", "Jest", "Express", "Swift"],
+    )
+
+    assert not out.flagged
+
+
+def test_grounding_non_count_hyphen_compounds_are_not_numbers():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python with two-factor and 2-way auth, three-tier"),
+        RESUME,
+        [],
+    )
+    assert not out.flagged
+
+    out = grounding.flag(_rewrite("- Built REST APIs in Python with 2-Factor auth"), RESUME, [])
+    assert not any(r.startswith("new number") for r in out.flag_reasons)
+
+    out = grounding.flag(_rewrite("- Built REST APIs in Python for a five-person team"), RESUME, [])
+    assert out.flag_reasons == ["new number: five"]
+
+
+def test_grounding_units_are_not_names():
+    out = grounding.flag(_rewrite("- Built REST APIs in Python, logged in kWh and dB"), RESUME, [])
+
+    assert not out.flagged
+
+
+def test_grounding_flags_single_letter_language_names():
+    out = grounding.flag(_rewrite("- Built REST APIs in Python and C"), RESUME, [])
+    assert out.flag_reasons == ["new name: C"]
+
+    out = grounding.flag(_rewrite("- Built REST APIs in Python for R&D and A/B tests"), RESUME, [])
+    assert not out.flagged
+
+
+def test_grounding_reports_digit_inside_a_name_once():
+    out = grounding.flag(_rewrite("- Built REST APIs in Python on S3"), RESUME, [])
+    assert out.flag_reasons == ["new name: S3"]
+
+    out = grounding.flag(_rewrite("- Built REST APIs in Python with low p99 latency"), RESUME, [])
+    assert out.flag_reasons == ["new number: 99"]
+
+
+def test_grounding_skips_past_tense_sentence_openers():
+    for opener in ("Rebuilt", "Overhauled", "Rewrote"):
+        out = grounding.flag(_rewrite(f"- {opener} REST APIs in Python"), RESUME, [])
+        assert not out.flagged, opener
+
+
+def test_grounding_flags_names_ending_in_ed_at_sentence_start():
+    out = grounding.flag(
+        _rewrite("- Alfred and I built REST APIs in Python. Jared reviewed them"), RESUME, []
+    )
+
+    assert out.flag_reasons == ["new name: Alfred", "new name: Jared"]
+
+
 def test_grounding_empty_revision_is_not_flagged():
     suggestion = SuggestionDraft(
         section="experience",
