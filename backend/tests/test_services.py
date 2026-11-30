@@ -656,6 +656,66 @@ def test_grounding_dedups_and_trims_the_skills_list():
     assert out.flag_reasons == ["new skill: Kubernetes"]
 
 
+def test_grounding_lowercase_verb_skill_after_in_or_using_is_the_skill():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python, services in go and dashboards using react"),
+        RESUME,
+        ["Go", "React"],
+    )
+
+    assert out.flag_reasons == ["new skill: Go", "new skill: React"]
+
+
+def test_grounding_common_word_skills_need_a_capital():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python for teams across the office, a puppet of none"),
+        RESUME,
+        ["Teams", "Office", "Puppet"],
+    )
+
+    assert not out.flagged
+
+
+def test_grounding_non_count_hyphen_compounds_are_not_numbers():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python with two-factor auth in a three-tier design"),
+        RESUME,
+        [],
+    )
+    assert not out.flagged
+
+    out = grounding.flag(_rewrite("- Built REST APIs in Python for a five-person team"), RESUME, [])
+    assert out.flag_reasons == ["new number: five"]
+
+
+def test_grounding_units_are_not_names():
+    out = grounding.flag(_rewrite("- Built REST APIs in Python, logged in kWh and dB"), RESUME, [])
+
+    assert not out.flagged
+
+
+def test_grounding_flags_single_letter_language_names():
+    out = grounding.flag(_rewrite("- Built REST APIs in Python and C"), RESUME, [])
+    assert out.flag_reasons == ["new name: C"]
+
+    out = grounding.flag(_rewrite("- Built REST APIs in Python for R&D and A/B tests"), RESUME, [])
+    assert not out.flagged
+
+
+def test_grounding_reports_digit_inside_a_name_once():
+    out = grounding.flag(_rewrite("- Built REST APIs in Python on S3"), RESUME, [])
+    assert out.flag_reasons == ["new name: S3"]
+
+    out = grounding.flag(_rewrite("- Built REST APIs in Python with low p99 latency"), RESUME, [])
+    assert out.flag_reasons == ["new number: 99"]
+
+
+def test_grounding_skips_past_tense_sentence_openers():
+    for opener in ("Rebuilt", "Overhauled", "Rewrote"):
+        out = grounding.flag(_rewrite(f"- {opener} REST APIs in Python"), RESUME, [])
+        assert not out.flagged, opener
+
+
 def test_grounding_empty_revision_is_not_flagged():
     suggestion = SuggestionDraft(
         section="experience",

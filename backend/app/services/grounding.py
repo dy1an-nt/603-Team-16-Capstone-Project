@@ -4,9 +4,11 @@ import re
 
 from app.schemas import Suggestion, SuggestionDraft
 
+# "two-factor" and "3-tier" describe a kind of thing, not a count.
+NOT_A_COUNT = r"(?!-(?:factor|way|tier|fold|dimensional|sided)\b)"
 # A number with an optional %, "x" or K/M/B magnitude, so "$1.5B" is not
 # covered by "$1.5M".
-NUMBER = re.compile(r"\d+(?:[.,]\d+)*(?:%|[xXkKmMbB](?![^\W\d_]))?")
+NUMBER = re.compile(r"\d+(?:[.,]\d+)*(?:%|[xXkKmMbB](?![^\W\d_]))?" + NOT_A_COUNT)
 NUMBER_SUFFIXES = "%XKMB"
 # Spelled-out counts, compared by value so "three" matches "3" and
 # "twenty-five" matches "25". A lone "one" is left out because "one of" rarely
@@ -23,19 +25,37 @@ NUMBER_WORDS = (
 NUMBER_WORD = re.compile(
     rf"\b(?:(?P<tens>{'|'.join(TENS)})[- ](?P<ones>{'|'.join(ONES)})"
     # Not "Three" in the library name "Three.js".
-    rf"|(?P<word>{'|'.join(w for w in NUMBER_WORDS if w != 'one')}))\b(?!\.\w)",
+    rf"|(?P<word>{'|'.join(w for w in NUMBER_WORDS if w != 'one')}))\b(?!\.\w)" + NOT_A_COUNT,
     re.IGNORECASE,
 )
 # A word that may be a name: Unicode letters ("Nestl\u00e9"), a leading period
 # (".NET") and a trailing + or # ("C++", "C#"). It may not start inside another
 # word, so "js" in "Node.js" is not a word of its own.
 WORD_TOKEN = re.compile(r"(?<![\w+#])(?<!\w\.)(?:(?<!\.)\.)?[^\W\d_](?:[\w+#.]*[\w+#])?")
-# Skills that are also everyday verbs. Lowercase "react to", "excel at" and
-# "go live" are the verb, so these count as the skill only with a capital.
-VERB_SKILLS = frozenset("""
-    access bash chef excel express go jest make nest react rust sketch slack
-    spark spring storm swift vault zoom
+# Skills that are also everyday words. Lowercase "react to", "excel at", "go
+# live" and "worked in teams" are the plain word, so these count as the skill
+# only with a capital.
+COMMON_WORD_SKILLS = frozenset("""
+    access ant bash beam chef compose dash elastic ember excel express flask
+    flutter go grunt gulp helm hive jest linear make meteor mocha nest next
+    notion office oracle outlook packer project puppet react rust salt shell
+    sketch slack spark spring storm swift teams vault word zoom
 """.split())
+# Of those, the ones that are code. Lowercase after "in", "with", "using" or
+# "via" is the skill ("services in go"). Office words are left out because
+# "in teams" and "in a word" are plain English.
+CODE_SKILLS = frozenset("""
+    bash ember express flask flutter go jest mocha puppet react rust swift
+""".split())
+SKILL_CONTEXT = r"(?:(?<=\bin )|(?<=\bwith )|(?<=\busing )|(?<=\bvia ))"
+# Units have a capital letter but are not names. Case matters: "dB" is a unit,
+# "DB" is a database.
+UNITS = frozenset("""
+    kB KB MB GB TB PB Kbps Mbps Gbps Hz kHz MHz GHz dB kWh MWh mAh mL mg kg km cm
+    mm pH RPM FPS QPS RPS TPS
+""".split())
+# One-letter language names. Not next to "&" or "/", so "R&D" and "A/B" pass.
+ONE_LETTER_NAMES = frozenset("CR")
 BULLET = "-*\u2022 \t"
 SENTENCE_END = ".!?:;\n"
 # A capitalized word counts as already in the resume when adding or dropping one
@@ -61,28 +81,37 @@ COMMON_FIRST_WORDS = frozenset("""
     oversaw owned partnered performed planned presented produced prototyped
     reduced refactored researched resolved reviewed scaled shipped simplified
     spearheaded streamlined supported tested trained transformed tuned wrote
+    began brought chose drew fed found gave grew held kept made met ran rebuilt
+    rewrote sold spent stood taught took undertook upheld won
 """.split())
 
 
-def _numbers(text: str) -> list[tuple[str, str]]:
-    """Each number in `text` as (text as written, value to compare)."""
+def _numbers(text: str) -> list[tuple[int, str, str]]:
+    """Each number in `text` as (position, text as written, value to compare)."""
     # Upper-case the value so a "1.5m" rewrite of "1.5M" is not new.
-    found = [(n, n.upper()) for n in NUMBER.findall(text)]
+    found = [(m.start(), m.group(0), m.group(0).upper()) for m in NUMBER.finditer(text)]
     for m in NUMBER_WORD.finditer(text):
         if m["tens"]:
             value = NUMBER_WORDS[m["tens"].lower()] + NUMBER_WORDS[m["ones"].lower()]
         else:
             value = NUMBER_WORDS[m["word"].lower()]
-        found.append((m.group(0), str(value)))
+        found.append((m.start(), m.group(0), str(value)))
     return found
 
 
-def _new_numbers(revised: str, original_resume: str) -> list[str]:
+def _new_numbers(
+    revised: str, original_resume: str, name_spans: list[tuple[int, int]]
+) -> list[str]:
     # Compare whole numbers, so "3" is not found inside "2023". A resume "40%"
-    # or "1.5M" also covers a plain "40" or "1.5" in the rewrite.
-    known = {value for _, value in _numbers(original_resume)}
+    # or "1.5M" also covers a plain "40" or "1.5" in the rewrite. A digit inside
+    # a name ("S3") is left to the name check, so it is not reported twice.
+    known = {value for _, _, value in _numbers(original_resume)}
     known |= {n.rstrip(NUMBER_SUFFIXES) for n in known}
-    return sorted({shown for shown, value in _numbers(revised) if value not in known})
+    return sorted({
+        shown
+        for start, shown, value in _numbers(revised)
+        if value not in known and not any(a <= start < b for a, b in name_spans)
+    })
 
 
 def _skill_pattern(skill: str) -> re.Pattern[str]:
@@ -90,14 +119,18 @@ def _skill_pattern(skill: str) -> re.Pattern[str]:
     # Case is ignored, and a WORD_ENDINGS form also counts ("microservices",
     # "dockerized"). Short skills get no ending, so "C" does not match "CS",
     # and "es" follows only s, x, z, ch or sh, so "Go" does not match "goes".
-    # A VERB_SKILLS skill must start with a capital ("reacts" is not React).
+    # A COMMON_WORD_SKILLS skill must start with a capital ("reacts" is not
+    # React), or for CODE_SKILLS follow SKILL_CONTEXT ("services in go").
     endings = ""
     if len(skill) >= 3:
         plural_es = re.search(r"(?:[sxz]|ch|sh)$", skill, re.IGNORECASE)
         endings = "(?:" + "|".join(e for e in WORD_ENDINGS if e != "es" or plural_es) + ")?"
-    body = f"(?i:{re.escape(skill)}{endings})"
-    if skill.lower() in VERB_SKILLS:
+    any_case = f"(?i:{re.escape(skill)}{endings})"
+    body = any_case
+    if skill.lower() in COMMON_WORD_SKILLS:
         body = f"{re.escape(skill[0].upper())}(?i:{re.escape(skill[1:])}{endings})"
+        if skill.lower() in CODE_SKILLS:
+            body = f"(?:{body}|{SKILL_CONTEXT}{any_case})"
     return re.compile(rf"(?<![\w+#.]){body}(?![\w+#])")
 
 
@@ -123,10 +156,31 @@ def _starts_sentence(text: str, position: int) -> bool:
     return not before or before[-1] in SENTENCE_END
 
 
+def _may_be_name(text: str, start: int, end: int) -> bool:
+    word = text[start:end].lstrip(".")
+    if len(word) == 1:
+        around = text[start - 1 : start] + text[end : end + 1]
+        return word in ONE_LETTER_NAMES and not set(around) & set("&/")
+    # A name has a capital letter somewhere ("iOS", "eBay").
+    return any(c.isupper() for c in word) and word not in UNITS
+
+
+def _is_opening_verb(word: str) -> bool:
+    # Bullets usually open with a past-tense verb ("Overhauled"). Short words
+    # like "Ted" or "Red" are kept as possible names.
+    return word.lower() in COMMON_FIRST_WORDS or (
+        len(word) >= 5 and word.endswith("ed") and word[1:].islower()
+    )
+
+
 def flag(suggestion: SuggestionDraft, original_resume: str, skills: list[str]) -> Suggestion:
     reasons: list[str] = []
+    revised = suggestion.revised
+    candidates = [
+        m for m in WORD_TOKEN.finditer(revised) if _may_be_name(revised, m.start(), m.end())
+    ]
 
-    for n in _new_numbers(suggestion.revised, original_resume):
+    for n in _new_numbers(revised, original_resume, [m.span() for m in candidates]):
         reasons.append(f"new number: {n}")
 
     # The job's required and preferred skills can overlap, so count each once.
@@ -140,7 +194,7 @@ def flag(suggestion: SuggestionDraft, original_resume: str, skills: list[str]) -
     skill_spans: list[tuple[int, int]] = []
     for skill in unique_skills.values():
         pattern = _skill_pattern(skill)
-        found = [m.span() for m in pattern.finditer(suggestion.revised)]
+        found = [m.span() for m in pattern.finditer(revised)]
         if found and not pattern.search(original_resume):
             reasons.append(f"new skill: {skill}")
             skill_spans.extend(found)
@@ -148,17 +202,13 @@ def flag(suggestion: SuggestionDraft, original_resume: str, skills: list[str]) -
     resume_words = {w.lstrip(".") for w in WORD_TOKEN.findall(original_resume)}
     lower_resume_words = {w.lower() for w in resume_words}
     new_names: set[str] = set()
-    for match in WORD_TOKEN.finditer(suggestion.revised):
+    for match in candidates:
         noun = match.group(0)
-        # A name has a capital letter somewhere ("iOS", "eBay") and at least two
-        # letters, so "I" and "A" are not names.
-        if len(noun.lstrip(".")) < 2 or not any(c.isupper() for c in noun):
-            continue
-        starts = _starts_sentence(suggestion.revised, match.start())
+        starts = _starts_sentence(revised, match.start())
         if _in_resume(noun, resume_words, lower_resume_words, starts):
             continue
         # A sentence's first word is capitalized by grammar, not because it is a name.
-        if starts and noun.lower() in COMMON_FIRST_WORDS:
+        if starts and _is_opening_verb(noun):
             continue
         if not any(start <= match.start() < end for start, end in skill_spans):
             new_names.add(noun)
