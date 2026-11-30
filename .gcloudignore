@@ -6,4 +6,9 @@
 .github/
 docs/
 backend/tests/
+# The npm files are only for the Neon CLI. Left in, buildpacks may build a
+# Node app instead of the Python one the Procfile runs.
+package.json
+package-lock.json
+neon.ts
 #!include:.gitignore
