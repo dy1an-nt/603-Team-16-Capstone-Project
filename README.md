@@ -81,6 +81,19 @@ On macOS with Homebrew, use your system username instead of `postgres` for the f
 
 To reset the tables later, rerun the last command (the schema uses `IF NOT EXISTS`, so drop tables first if you need a clean slate).
 
+#### Using Neon instead of local PostgreSQL
+
+The hosted database is the Neon project in `neon.ts`. Its `production` branch holds demo data, so do local work on your own branch:
+
+```bash
+npm install                 # @neon/config, used by neon.ts
+neon login
+neon checkout dev-<name> --create
+neon env pull
+```
+
+`neon env pull` writes `DATABASE_URL` to `.env.local` (or to `.env` if it exists). `.env.local` overrides `.env`, so delete it to go back to local PostgreSQL. New branches start with production's data and expire after 7 days.
+
 ### 4. Backend
 
 From the repo root, install once, then start the API:
