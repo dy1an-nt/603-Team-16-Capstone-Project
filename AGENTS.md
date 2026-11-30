@@ -197,9 +197,9 @@ non-obvious pitfall, add one line here in the same pull request.
   need an `ALTER TABLE` statement shared with the team (section 6, item 5).
   Those live in `db/migrations/` and are applied by hand. A 500 with
   `UndefinedColumn` in the backend log means one was never run locally.
-- `frontend/js/api.js` hardcodes `API_BASE = "http://localhost:8000"`. The
-  report's deploy plan changes it to a relative path. Do not add a second
-  base URL anywhere.
+- `frontend/js/api.js` uses a relative `API_BASE` because FastAPI serves
+  `frontend/` (mounted last in `app/main.py`). Open the app on port 8000,
+  not from a separate static server. Do not add a second base URL anywhere.
 - `sentence-transformers` is commented out in `requirements.txt` until
   Week 5. It is a large download. Load the model once at startup, never per
   request.
