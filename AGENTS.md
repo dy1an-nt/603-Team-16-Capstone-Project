@@ -209,6 +209,9 @@ non-obvious pitfall, add one line here in the same pull request.
   re-scores return `502`. The lifespan only runs under
   `with TestClient(app)`, so tests override `semantic_scorer.get_model`
   instead.
+- torch comes from PyTorch's CPU index (`requirements.txt`). PyPI's Linux
+  torch adds about 3 GB of CUDA libraries to the Cloud Run image. A pip dry
+  run on macOS hides them, so check the Linux install with a real build.
 - MiniLM reads at most 256 tokens and drops the rest without an error.
   `semantic_scorer` embeds text in `CHUNK_WORDS` chunks so a long resume is
   read in full.

@@ -11,5 +11,11 @@ groq>=0.11
 pdfplumber>=0.11
 python-docx>=1.1
 numpy>=1.26
+# CPU-only torch. From PyPI alone, Linux installs also pull several GB of CUDA
+# libraries that Cloud Run never uses. pip (used by setup, CI and Cloud Run)
+# prefers 2.15.0+cpu from this index over PyPI's 2.15.0, and macOS still gets
+# its normal build. uv picks indexes differently, so install with pip.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0
 sentence-transformers==3.4.1
 transformers<5
