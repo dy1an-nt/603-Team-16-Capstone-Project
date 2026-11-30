@@ -193,13 +193,16 @@ non-obvious pitfall, add one line here in the same pull request.
 - `app/config.py` reads `.env` from the repo root (`../.env`) and from
   `backend/`. Run the backend from `backend/` or settings fall back to
   defaults silently.
+- `.env.local` (written by `neon env pull`) overrides `.env` for every
+  setting. If the app hits the wrong database, check for a stale
+  `.env.local` first.
 - `db/schema.sql` only creates missing tables. Edits to an existing table
   need an `ALTER TABLE` statement shared with the team (section 6, item 5).
   Those live in `db/migrations/` and are applied by hand. A 500 with
   `UndefinedColumn` in the backend log means one was never run locally.
-- `frontend/js/api.js` hardcodes `API_BASE = "http://localhost:8000"`. The
-  report's deploy plan changes it to a relative path. Do not add a second
-  base URL anywhere.
+- `frontend/js/api.js` uses a relative `API_BASE` because FastAPI serves
+  `frontend/` (mounted last in `app/main.py`). Open the app on port 8000,
+  not from a separate static server. Do not add a second base URL anywhere.
 - `sentence-transformers` pulls in torch, a large download. The model loads
   once at startup in the `main.py` lifespan, never per request. If it fails
   to load, the app still starts, and job description analyses and match

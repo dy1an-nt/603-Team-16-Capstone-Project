@@ -4,9 +4,13 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """App settings loaded from environment variables or the repo-root .env file."""
+    """App settings loaded from environment variables, then .env.local, then .env."""
 
-    model_config = SettingsConfigDict(env_file=("../.env", ".env"), extra="ignore")
+    # Later files win. `neon env pull` writes DATABASE_URL to .env.local when
+    # there is no .env, so a Neon connection overrides the local default.
+    model_config = SettingsConfigDict(
+        env_file=("../.env", ".env", "../.env.local", ".env.local"), extra="ignore"
+    )
 
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
