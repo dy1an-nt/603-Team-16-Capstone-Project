@@ -4,7 +4,7 @@ import re
 
 from app.schemas import Suggestion, SuggestionDraft
 
-NUMBER = re.compile(r"\d+(?:[.,]\d+)?%?")
+NUMBER = re.compile(r"\d+(?:[.,]\d+)*%?")
 PROPER_NOUN = re.compile(r"\b[A-Z][a-zA-Z0-9+#.]+\b")
 BULLET = "-*\u2022 \t"
 WORD = re.compile(r"[a-z0-9+#.]+")

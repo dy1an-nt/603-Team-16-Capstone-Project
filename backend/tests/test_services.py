@@ -395,6 +395,20 @@ def test_grounding_flags_number_found_only_inside_a_longer_resume_number():
     assert "new number: 2023" not in out.flag_reasons
 
 
+def test_grounding_reads_comma_grouped_number_as_one_number():
+    # "2,500,000" must not split into "2,500" and "000", which the resume has.
+    resume = "Experience\n- Grew sign-ups to 2,500 users on a $2,000,000 budget\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- Grew sign-ups to 2,500 users on a $2,000,000 budget",
+        revised="- Grew sign-ups to 2,500,000 users on a $2,000,000 budget",
+        reason="test",
+    )
+    out = grounding.flag(suggestion, resume, [])
+
+    assert out.flag_reasons == ["new number: 2,500,000"]
+
+
 def test_grounding_flags_name_found_only_inside_a_longer_resume_word():
     resume = "Experience\n- Built web apps in JavaScript\n"
     suggestion = SuggestionDraft(
