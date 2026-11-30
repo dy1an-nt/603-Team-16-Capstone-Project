@@ -57,8 +57,8 @@ def _in_resume(
     word = noun.rstrip(".")
     forms = {word} | {
         word[: -len(end)] for end in WORD_ENDINGS if word.endswith(end) and len(word) > len(end) + 1
-    } | {word + end for end in WORD_ENDINGS}
-    if forms & resume_words:
+    }
+    if (forms | {word + end for end in WORD_ENDINGS}) & resume_words:
         return True
     # Only a sentence's first word may differ in case from the resume, since
     # grammar capitalized it. Elsewhere "React" must not match "react to".
@@ -84,8 +84,9 @@ def flag(suggestion: SuggestionDraft, original_resume: str, skills: list[str]) -
             reasons.append(f"new skill: {skill}")
             new_skills.add(skill.lower())
 
-    resume_words = {w.rstrip(".") for w in CASED_WORD.findall(original_resume)}
-    lower_resume_words = {w.rstrip(".") for w in WORD.findall(lower_resume)}
+    # Strip both ends so ".NET" in the resume covers the "NET" that PROPER_NOUN finds.
+    resume_words = {w.strip(".") for w in CASED_WORD.findall(original_resume)}
+    lower_resume_words = {w.strip(".") for w in WORD.findall(lower_resume)}
     new_names: set[str] = set()
     for match in PROPER_NOUN.finditer(suggestion.revised):
         noun = match.group(0)

@@ -430,6 +430,31 @@ def test_grounding_reports_a_new_skill_once_whatever_its_case():
     assert out.flag_reasons == ["new skill: kubernetes"]
 
 
+def test_grounding_added_ending_needs_matching_case():
+    # "goes" in the resume must not cover "Go" opening a sentence.
+    resume = "Experience\n- Shipped a release that goes out weekly\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- Shipped a release that goes out weekly",
+        revised="- Go services shipped a release weekly",
+        reason="test",
+    )
+
+    assert "new name: Go" in grounding.flag(suggestion, resume, []).flag_reasons
+
+
+def test_grounding_matches_name_with_leading_period():
+    resume = "Experience\n- Built web apps on .NET\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- Built web apps on .NET",
+        revised="- Built and tested web apps on .NET",
+        reason="test",
+    )
+
+    assert not grounding.flag(suggestion, resume, []).flagged
+
+
 def test_grounding_empty_revision_is_not_flagged():
     suggestion = SuggestionDraft(
         section="experience",
