@@ -296,6 +296,75 @@ def test_grounding_skips_action_verb_at_bullet_start():
     assert not out.flagged
 
 
+def _rewrite(revised: str) -> SuggestionDraft:
+    return SuggestionDraft(
+        section="experience",
+        original="- Built REST APIs in Python and PostgreSQL",
+        revised=revised,
+        reason="test",
+    )
+
+
+def test_grounding_ignores_period_after_known_name():
+    out = grounding.flag(_rewrite("- Built REST APIs in Python and PostgreSQL."), RESUME, [])
+
+    assert not out.flagged
+
+
+def test_grounding_matches_resume_words_ignoring_case():
+    resume = "Experience\n- built backend services in python\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- built backend services in python",
+        revised="- Built Backend Services in Python",
+        reason="test",
+    )
+
+    assert not grounding.flag(suggestion, resume, []).flagged
+
+
+def test_grounding_skips_common_word_starting_a_later_sentence():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python. Tested them with PostgreSQL"), RESUME, []
+    )
+
+    assert not out.flagged
+
+
+def test_grounding_skips_common_summary_opener():
+    resume = "Summary\nSoftware engineer building web APIs.\n"
+    suggestion = SuggestionDraft(
+        section="summary",
+        original="Software engineer building web APIs.",
+        revised="Backend software engineer building web APIs.",
+        reason="test",
+    )
+
+    assert not grounding.flag(suggestion, resume, []).flagged
+
+
+def test_grounding_accepts_plural_and_ful_forms_of_resume_words():
+    out = grounding.flag(_rewrite("- Built RESTful APIs in Python and PostgreSQL"), RESUME, [])
+
+    assert not out.flagged
+
+
+def test_grounding_still_flags_new_names_mid_sentence_and_after_a_period():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs at Google. Kubernetes ran them in Python"), RESUME, []
+    )
+
+    assert "new name: Google" in out.flag_reasons
+    assert "new name: Kubernetes" in out.flag_reasons
+
+
+def test_grounding_word_forms_do_not_hide_a_different_name():
+    # "JSON" is not a form of "JS", and "Javas" is not in the resume.
+    out = grounding.flag(_rewrite("- Built REST APIs in Python returning JSON"), RESUME, [])
+
+    assert "new name: JSON" in out.flag_reasons
+
+
 def test_grounding_empty_revision_is_not_flagged():
     suggestion = SuggestionDraft(
         section="experience",
