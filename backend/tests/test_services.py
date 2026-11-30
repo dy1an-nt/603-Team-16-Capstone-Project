@@ -444,6 +444,22 @@ def test_grounding_reports_a_new_skill_once_whatever_its_case():
     assert out.flag_reasons == ["new skill: kubernetes"]
 
 
+def test_grounding_does_not_repeat_a_multi_word_skill_as_names():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python on Google Cloud"), RESUME, ["Google Cloud"]
+    )
+
+    assert out.flag_reasons == ["new skill: Google Cloud"]
+
+
+def test_grounding_still_flags_a_skill_word_used_on_its_own():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs at Google in Python on Google Cloud"), RESUME, ["Google Cloud"]
+    )
+
+    assert out.flag_reasons == ["new skill: Google Cloud", "new name: Google"]
+
+
 def test_grounding_added_ending_needs_matching_case():
     # "goes" in the resume must not cover "Go" opening a sentence.
     resume = "Experience\n- Shipped a release that goes out weekly\n"

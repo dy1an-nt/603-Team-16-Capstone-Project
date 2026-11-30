@@ -42,10 +42,9 @@ def _new_numbers(revised: str, original_resume: str) -> list[str]:
     return sorted({n for n in NUMBER.findall(revised) if n not in known})
 
 
-def _has_skill(skill: str, lower_text: str) -> bool:
+def _skill_pattern(skill: str) -> re.Pattern[str]:
     # Whole words only, so "go" is not found in "good" or "sql" in "postgresql".
-    pattern = r"(?<![\w+#.])" + re.escape(skill.lower()) + r"(?![\w+#])"
-    return re.search(pattern, lower_text) is not None
+    return re.compile(r"(?<![\w+#.])" + re.escape(skill) + r"(?![\w+#])", re.IGNORECASE)
 
 
 def _in_resume(
@@ -76,13 +75,17 @@ def flag(suggestion: SuggestionDraft, original_resume: str, skills: list[str]) -
     for n in _new_numbers(suggestion.revised, original_resume):
         reasons.append(f"new number: {n}")
 
-    lower_resume = original_resume.lower()
-    lower_revised = suggestion.revised.lower()
-    new_skills: set[str] = set()
+    # Where flagged skills sit in the rewrite, so their words ("Google" in
+    # "Google Cloud") are not reported again as new names.
+    skill_spans: list[tuple[int, int]] = []
     for skill in skills:
-        if _has_skill(skill, lower_revised) and not _has_skill(skill, lower_resume):
+        pattern = _skill_pattern(skill)
+        found = [m.span() for m in pattern.finditer(suggestion.revised)]
+        if found and not pattern.search(original_resume):
             reasons.append(f"new skill: {skill}")
-            new_skills.add(skill.lower())
+            skill_spans.extend(found)
+
+    lower_resume = original_resume.lower()
 
     # Strip both ends so ".NET" in the resume covers the "NET" that PROPER_NOUN finds.
     resume_words = {w.strip(".") for w in CASED_WORD.findall(original_resume)}
@@ -96,7 +99,7 @@ def flag(suggestion: SuggestionDraft, original_resume: str, skills: list[str]) -
         # A sentence's first word is capitalized by grammar, not because it is a name.
         if starts and noun.lower() in COMMON_FIRST_WORDS:
             continue
-        if noun.lower() not in new_skills:
+        if not any(start <= match.start() < end for start, end in skill_spans):
             new_names.add(noun)
     reasons.extend(f"new name: {noun}" for noun in sorted(new_names))
 
