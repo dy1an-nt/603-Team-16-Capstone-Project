@@ -7,7 +7,7 @@ from app.schemas import Suggestion, SuggestionDraft
 # A number with an optional %, "x" or K/M/B magnitude, so "$1.5B" is not
 # covered by "$1.5M".
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*(?:%|[xXkKmMbB](?![^\W\d_]))?")
-NUMBER_SUFFIXES = "%xXkKmMbB"
+NUMBER_SUFFIXES = "%XKMB"
 # Spelled-out counts, compared by value so "three" matches "3" and
 # "twenty-five" matches "25". A lone "one" is left out because "one of" rarely
 # states a count.
@@ -22,13 +22,20 @@ NUMBER_WORDS = (
 )
 NUMBER_WORD = re.compile(
     rf"\b(?:(?P<tens>{'|'.join(TENS)})[- ](?P<ones>{'|'.join(ONES)})"
-    rf"|(?P<word>{'|'.join(w for w in NUMBER_WORDS if w != 'one')}))\b",
+    # Not "Three" in the library name "Three.js".
+    rf"|(?P<word>{'|'.join(w for w in NUMBER_WORDS if w != 'one')}))\b(?!\.\w)",
     re.IGNORECASE,
 )
 # A word that may be a name: Unicode letters ("Nestl\u00e9"), a leading period
 # (".NET") and a trailing + or # ("C++", "C#"). It may not start inside another
 # word, so "js" in "Node.js" is not a word of its own.
 WORD_TOKEN = re.compile(r"(?<![\w+#])(?<!\w\.)(?:(?<!\.)\.)?[^\W\d_](?:[\w+#.]*[\w+#])?")
+# Skills that are also everyday verbs. Lowercase "react to", "excel at" and
+# "go live" are the verb, so these count as the skill only with a capital.
+VERB_SKILLS = frozenset("""
+    access bash chef excel express go jest make nest react rust sketch slack
+    spark spring storm swift vault zoom
+""".split())
 BULLET = "-*\u2022 \t"
 SENTENCE_END = ".!?:;\n"
 # A capitalized word counts as already in the resume when adding or dropping one
@@ -59,7 +66,8 @@ COMMON_FIRST_WORDS = frozenset("""
 
 def _numbers(text: str) -> list[tuple[str, str]]:
     """Each number in `text` as (text as written, value to compare)."""
-    found = [(n, n) for n in NUMBER.findall(text)]
+    # Upper-case the value so a "1.5m" rewrite of "1.5M" is not new.
+    found = [(n, n.upper()) for n in NUMBER.findall(text)]
     for m in NUMBER_WORD.finditer(text):
         if m["tens"]:
             value = NUMBER_WORDS[m["tens"].lower()] + NUMBER_WORDS[m["ones"].lower()]
@@ -79,18 +87,18 @@ def _new_numbers(revised: str, original_resume: str) -> list[str]:
 
 def _skill_pattern(skill: str) -> re.Pattern[str]:
     # Whole words only, so "go" is not found in "good" or "sql" in "postgresql".
-    # Case is ignored, and an -ize or -ful form also counts ("dockerized").
-    # A plural counts only in the skill's own case, so "microservices" matches
-    # "microservice" but "reacts" does not match "React". Short skills get no
-    # ending, so "C" does not match "CS", and "es" follows only s, x, z, ch or
-    # sh, so "Go" does not match "goes".
-    base = re.escape(skill)
-    body = f"(?i:{base})"
+    # Case is ignored, and a WORD_ENDINGS form also counts ("microservices",
+    # "dockerized"). Short skills get no ending, so "C" does not match "CS",
+    # and "es" follows only s, x, z, ch or sh, so "Go" does not match "goes".
+    # A VERB_SKILLS skill must start with a capital ("reacts" is not React).
+    endings = ""
     if len(skill) >= 3:
-        derived = "|".join(e for e in WORD_ENDINGS if e not in ("s", "es"))
-        plural = "es|s" if re.search(r"(?:[sxz]|ch|sh)$", skill, re.IGNORECASE) else "s"
-        body = f"(?i:{base}(?:{derived})?)|{base}(?:{plural})"
-    return re.compile(rf"(?<![\w+#.])(?:{body})(?![\w+#])")
+        plural_es = re.search(r"(?:[sxz]|ch|sh)$", skill, re.IGNORECASE)
+        endings = "(?:" + "|".join(e for e in WORD_ENDINGS if e != "es" or plural_es) + ")?"
+    body = f"(?i:{re.escape(skill)}{endings})"
+    if skill.lower() in VERB_SKILLS:
+        body = f"{re.escape(skill[0].upper())}(?i:{re.escape(skill[1:])}{endings})"
+    return re.compile(rf"(?<![\w+#.]){body}(?![\w+#])")
 
 
 def _in_resume(

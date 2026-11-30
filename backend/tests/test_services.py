@@ -558,6 +558,44 @@ def test_grounding_lowercase_verb_is_not_a_plural_skill():
     assert not out.flagged
 
 
+def test_grounding_matches_lowercase_plural_of_a_title_case_skill():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python as microservices"), RESUME, ["Microservice"]
+    )
+
+    assert out.flag_reasons == ["new skill: Microservice"]
+
+
+def test_grounding_verb_skills_need_a_capital():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python; we react to alerts, excel at uptime and go live"),
+        RESUME,
+        ["React", "Excel", "Go"],
+    )
+    assert not out.flagged
+
+    out = grounding.flag(_rewrite("- Built REST APIs in Python and React"), RESUME, ["React"])
+    assert out.flag_reasons == ["new skill: React"]
+
+
+def test_grounding_number_word_inside_a_name_is_not_a_number():
+    out = grounding.flag(_rewrite("- Built REST APIs in Python and Three.js"), RESUME, [])
+
+    assert out.flag_reasons == ["new name: Three.js"]
+
+
+def test_grounding_magnitude_suffix_ignores_case():
+    resume = "Experience\n- Managed a $1.5M budget in Python\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- Managed a $1.5M budget in Python",
+        revised="- Managed a $1.5m budget in Python",
+        reason="test",
+    )
+
+    assert not grounding.flag(suggestion, resume, []).flagged
+
+
 def test_grounding_checks_spelled_out_numbers():
     resume = "Experience\n- Built REST APIs in Python for 3 teams and 25 users\n"
     suggestion = SuggestionDraft(
