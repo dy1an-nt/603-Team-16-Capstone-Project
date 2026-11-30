@@ -1,7 +1,7 @@
 {
   "name": "resume-reviewer",
   "private": true,
-  "description": "npm shortcuts for the Python backend, which also serves the frontend. No npm packages to install.",
+  "description": "npm shortcuts for the Python backend, which also serves the frontend. The npm packages are only for the Neon CLI and neon.ts.",
   "engines": {
     "node": ">=18"
   },

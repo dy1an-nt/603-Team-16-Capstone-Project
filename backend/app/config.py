@@ -4,7 +4,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """App settings loaded from environment variables or the repo-root .env file."""
+    """App settings loaded from environment variables, then .env.local, then .env."""
 
     # Later files win. `neon env pull` writes DATABASE_URL to .env.local when
     # there is no .env, so a Neon connection overrides the local default.

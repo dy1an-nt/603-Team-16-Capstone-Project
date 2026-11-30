@@ -193,6 +193,9 @@ non-obvious pitfall, add one line here in the same pull request.
 - `app/config.py` reads `.env` from the repo root (`../.env`) and from
   `backend/`. Run the backend from `backend/` or settings fall back to
   defaults silently.
+- `.env.local` (written by `neon env pull`) overrides `.env` for every
+  setting. If the app hits the wrong database, check for a stale
+  `.env.local` first.
 - `db/schema.sql` only creates missing tables. Edits to an existing table
   need an `ALTER TABLE` statement shared with the team (section 6, item 5).
   Those live in `db/migrations/` and are applied by hand. A 500 with
