@@ -12,15 +12,6 @@ function getJobDescription() {
     return jobInput.value.trim();
 }
 
-//send text from job description box to mock analysis when enabled, otherwise request real analysis
-async function requestAnalysis(resumeId, jobDescription) {
-    // mock-analysis.js is temporary, so do not fail when it has been removed.
-    if (typeof mockAnalysis !== "undefined" && mockAnalysis.enabled === true) {
-        return await mockAnalysis.create(resumeId, jobDescription);
-    }
-    return await api.createAnalysis(resumeId, jobDescription);
-}
-
 //show scores/issues/suggested fixes in results section
 function displayAnalysis(analysis) {
     const resultsSection = document.getElementById("results");
@@ -36,6 +27,29 @@ function displayAnalysis(analysis) {
         const matchScore = document.createElement("h3");
         matchScore.textContent = `Job match score: ${analysis.match_score}/100`;
         resultsBody.append(matchScore);
+    }
+
+    // keywords is null for an ATS-only analysis.
+    if (analysis.keywords) {
+        const matchedHeading = document.createElement("h3");
+        matchedHeading.textContent = "Matched keywords";
+        resultsBody.append(matchedHeading);
+
+        const matchedKeywords = document.createElement("p");
+        matchedKeywords.textContent = analysis.keywords.matched.length > 0
+            ? analysis.keywords.matched.join(", ")
+            : "No matching keywords found.";
+        resultsBody.append(matchedKeywords);
+
+        const missingHeading = document.createElement("h3");
+        missingHeading.textContent = "Missing keywords";
+        resultsBody.append(missingHeading);
+
+        const missingKeywords = document.createElement("p");
+        missingKeywords.textContent = analysis.keywords.missing.length > 0
+            ? analysis.keywords.missing.join(", ")
+            : "No missing keywords.";
+        resultsBody.append(missingKeywords);
     }
 
     const issuesHeading = document.createElement("h3");
@@ -82,10 +96,10 @@ async function runAnalysis(resumeId, jobDescription) {
     analyzing = true;
     updateAnalysisControls();
     resultsSection.hidden = false;
-    resultsBody.textContent = "Analysing..."; //show while waiting for results
+    resultsBody.textContent = "Analyzing..."; //show while waiting for results
 
     try {
-        const analysis = await requestAnalysis(resumeId, jobDescription);
+        const analysis = await api.createAnalysis(resumeId, jobDescription);
         if (generation !== analysisGeneration) return;
         displayAnalysis(analysis);
     } catch (error) {
@@ -100,7 +114,7 @@ async function runAnalysis(resumeId, jobDescription) {
     }
 }
 
-// display analysis errors and recovery options for a 502 response.
+// display analysis errors and recovery options for a 502 response or a network failure.
 function displayAnalysisError(error, resumeId, jobDescription) {
     const resultsBody = document.getElementById("results-body");
     resultsBody.replaceChildren(); //clear prev results
@@ -110,24 +124,31 @@ function displayAnalysisError(error, resumeId, jobDescription) {
         return;
     }
 
+    // fetch rejects with a TypeError and no status when the server can't be reached.
+    const networkError = error.status === undefined && error instanceof TypeError;
+
     const message = document.createElement("p");
-    message.textContent = error.message;
+    message.textContent = networkError
+        ? "Could not reach the server. Check your connection and try again."
+        : error.message;
     resultsBody.append(message);
 
-    if (error.status === 502) { //show recovery button only for this error
+    if (error.status === 502 || networkError) { //show recovery buttons only for these errors
         const retryButton = document.createElement("button");
         retryButton.type = "button";
         retryButton.textContent = "Retry";
         // Retry the same resume the failed request used.
         retryButton.addEventListener("click", () => runAnalysis(resumeId, jobDescription));
+        resultsBody.append(retryButton);
+    }
 
+    if (error.status === 502) {
         const atsOnlyButton = document.createElement("button");
         atsOnlyButton.type = "button";
         atsOnlyButton.textContent = "ATS score only"; //only ATS
         atsOnlyButton.style.marginLeft = "8px";
         atsOnlyButton.addEventListener("click", () => runAnalysis(resumeId, ""));
-
-        resultsBody.append(retryButton, atsOnlyButton);
+        resultsBody.append(atsOnlyButton);
     }
 }
 
@@ -149,7 +170,7 @@ function updateAnalysisControls() {
 
     jobInput.disabled = !hasResume;
     analyzeButton.disabled = !hasResume || analyzing;
-    analyzeButton.textContent = analyzing ? "Analysing..." : "Analyze";
+    analyzeButton.textContent = analyzing ? "Analyzing..." : "Analyze";
 
     analysisHelp.textContent = hasResume
         ? "Paste a job description for matching, or leave it blank for ATS-only analysis."
