@@ -470,6 +470,37 @@ def test_grounding_plural_rule_skips_short_skills_and_goes():
     assert not any(r.startswith("new skill") for r in out.flag_reasons)
 
 
+def test_grounding_matches_ize_form_of_a_skill():
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python, dockerized for deploys"), RESUME, ["docker"]
+    )
+
+    assert out.flag_reasons == ["new skill: docker"]
+
+
+def test_grounding_ize_form_in_resume_covers_the_skill():
+    resume = "Experience\n- Dockerized the Python app\n"
+    suggestion = SuggestionDraft(
+        section="experience",
+        original="- Dockerized the Python app",
+        revised="- Deployed the Python app with Docker",
+        reason="test",
+    )
+
+    assert not grounding.flag(suggestion, resume, ["Docker"]).flagged
+
+
+def test_grounding_skill_endings_skip_ed_and_ing():
+    # "reacted" is not React and "going" is not Go.
+    out = grounding.flag(
+        _rewrite("- Built REST APIs in Python, reacted fast and kept going"),
+        RESUME,
+        ["React", "Go"],
+    )
+
+    assert not out.flagged
+
+
 def test_grounding_reports_a_new_skill_once_whatever_its_case():
     out = grounding.flag(
         _rewrite("- Built REST APIs in Python on Kubernetes"), RESUME, ["kubernetes"]

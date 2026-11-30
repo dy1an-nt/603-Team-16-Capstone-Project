@@ -12,8 +12,10 @@ CASED_WORD = re.compile(r"[A-Za-z0-9+#.]+")
 SENTENCE_END = ".!?:;\n"
 # A capitalized word counts as already in the resume when adding or dropping one
 # of these endings gives a resume word with the same case ("APIs" <-> "API",
-# "RESTful" -> "REST"). Matching case keeps "Teams" from hiding behind "team".
-WORD_ENDINGS = ("s", "es", "ful")
+# "RESTful" -> "REST", "Dockerized" -> "Docker"). Matching case keeps "Teams"
+# from hiding behind "team". Bare "ise" is left out because many names end in
+# it, and "ed", "er" and "ing" because "reacted" is not React.
+WORD_ENDINGS = tuple("s es ful ize izes ized izing ization ised ising isation".split())
 
 # Words a bullet or summary sentence often starts with. A capitalized word that
 # starts a sentence is skipped only if it is one of these or already appears in
@@ -44,15 +46,15 @@ def _new_numbers(revised: str, original_resume: str) -> list[str]:
 
 def _skill_pattern(skill: str) -> re.Pattern[str]:
     # Whole words only, so "go" is not found in "good" or "sql" in "postgresql".
-    # A plural also counts ("microservices"). Short skills get no plural, so
-    # "C" does not match "CS", and "es" follows only s, x, z, ch or sh, so
-    # "Go" does not match "goes".
-    plural = ""
+    # A WORD_ENDINGS form also counts ("microservices", "dockerized"). Short
+    # skills get no ending, so "C" does not match "CS", and "es" follows only
+    # s, x, z, ch or sh, so "Go" does not match "goes".
+    endings = ""
     if len(skill) >= 3:
-        plural = "(?:es)?" if re.search(r"(?:[sxz]|ch|sh)$", skill, re.IGNORECASE) else "s?"
-    return re.compile(
-        r"(?<![\w+#.])" + re.escape(skill) + plural + r"(?![\w+#])", re.IGNORECASE
-    )
+        plural_es = re.search(r"(?:[sxz]|ch|sh)$", skill, re.IGNORECASE)
+        allowed = [e for e in WORD_ENDINGS if e != "es" or plural_es]
+        endings = "(?:" + "|".join(allowed) + ")?"
+    return re.compile(r"(?<![\w+#.])" + re.escape(skill) + endings + r"(?![\w+#])", re.IGNORECASE)
 
 
 def _in_resume(
