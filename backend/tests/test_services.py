@@ -668,9 +668,12 @@ def test_grounding_lowercase_verb_skill_after_in_or_using_is_the_skill():
 
 def test_grounding_common_word_skills_need_a_capital():
     out = grounding.flag(
-        _rewrite("- Built REST APIs in Python for teams across the office, a puppet of none"),
+        _rewrite(
+            "- Built REST APIs in Python for teams across the office, a puppet of none,"
+            " in jest, with express approval and swift action"
+        ),
         RESUME,
-        ["Teams", "Office", "Puppet"],
+        ["Teams", "Office", "Puppet", "Jest", "Express", "Swift"],
     )
 
     assert not out.flagged
@@ -678,11 +681,14 @@ def test_grounding_common_word_skills_need_a_capital():
 
 def test_grounding_non_count_hyphen_compounds_are_not_numbers():
     out = grounding.flag(
-        _rewrite("- Built REST APIs in Python with two-factor auth in a three-tier design"),
+        _rewrite("- Built REST APIs in Python with two-factor and 2-way auth, three-tier"),
         RESUME,
         [],
     )
     assert not out.flagged
+
+    out = grounding.flag(_rewrite("- Built REST APIs in Python with 2-Factor auth"), RESUME, [])
+    assert not any(r.startswith("new number") for r in out.flag_reasons)
 
     out = grounding.flag(_rewrite("- Built REST APIs in Python for a five-person team"), RESUME, [])
     assert out.flag_reasons == ["new number: five"]
@@ -714,6 +720,14 @@ def test_grounding_skips_past_tense_sentence_openers():
     for opener in ("Rebuilt", "Overhauled", "Rewrote"):
         out = grounding.flag(_rewrite(f"- {opener} REST APIs in Python"), RESUME, [])
         assert not out.flagged, opener
+
+
+def test_grounding_flags_names_ending_in_ed_at_sentence_start():
+    out = grounding.flag(
+        _rewrite("- Alfred and I built REST APIs in Python. Jared reviewed them"), RESUME, []
+    )
+
+    assert out.flag_reasons == ["new name: Alfred", "new name: Jared"]
 
 
 def test_grounding_empty_revision_is_not_flagged():

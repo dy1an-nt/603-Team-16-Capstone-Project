@@ -5,7 +5,7 @@ import re
 from app.schemas import Suggestion, SuggestionDraft
 
 # "two-factor" and "3-tier" describe a kind of thing, not a count.
-NOT_A_COUNT = r"(?!-(?:factor|way|tier|fold|dimensional|sided)\b)"
+NOT_A_COUNT = r"(?!-(?i:factor|way|tier|fold|dimensional|sided)\b)"
 # A number with an optional %, "x" or K/M/B magnitude, so "$1.5B" is not
 # covered by "$1.5M".
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*(?:%|[xXkKmMbB](?![^\W\d_]))?" + NOT_A_COUNT)
@@ -42,11 +42,10 @@ COMMON_WORD_SKILLS = frozenset("""
     sketch slack spark spring storm swift teams vault word zoom
 """.split())
 # Of those, the ones that are code. Lowercase after "in", "with", "using" or
-# "via" is the skill ("services in go"). Office words are left out because
-# "in teams" and "in a word" are plain English.
-CODE_SKILLS = frozenset("""
-    bash ember express flask flutter go jest mocha puppet react rust swift
-""".split())
+# "via" is the skill ("services in go"). Words used that way in plain English
+# ("in teams", "in jest", "with express approval", "with swift action") are
+# left out.
+CODE_SKILLS = frozenset("bash ember flask flutter go mocha puppet react rust".split())
 SKILL_CONTEXT = r"(?:(?<=\bin )|(?<=\bwith )|(?<=\busing )|(?<=\bvia ))"
 # Units have a capital letter but are not names. Case matters: "dB" is a unit,
 # "DB" is a database.
@@ -83,6 +82,16 @@ COMMON_FIRST_WORDS = frozenset("""
     spearheaded streamlined supported tested trained transformed tuned wrote
     began brought chose drew fed found gave grew held kept made met ran rebuilt
     rewrote sold spent stood taught took undertook upheld won
+    accelerated administered advised authored captured championed coached coded
+    compiled configured consolidated containerized converted customized defined
+    documented drafted earned eliminated enhanced ensured exceeded executed
+    extracted forecasted gathered hired identified initiated installed
+    investigated leveraged logged lowered mapped measured merged modeled
+    modernized negotiated operated orchestrated overhauled pioneered ported
+    prepared prioritized processed programmed provisioned published raised
+    recruited redesigned remediated replaced restored restructured revamped
+    saved scripted secured standardized structured tailored tracked translated
+    triaged unified updated upgraded validated verified visualized
 """.split())
 
 
@@ -165,14 +174,6 @@ def _may_be_name(text: str, start: int, end: int) -> bool:
     return any(c.isupper() for c in word) and word not in UNITS
 
 
-def _is_opening_verb(word: str) -> bool:
-    # Bullets usually open with a past-tense verb ("Overhauled"). Short words
-    # like "Ted" or "Red" are kept as possible names.
-    return word.lower() in COMMON_FIRST_WORDS or (
-        len(word) >= 5 and word.endswith("ed") and word[1:].islower()
-    )
-
-
 def flag(suggestion: SuggestionDraft, original_resume: str, skills: list[str]) -> Suggestion:
     reasons: list[str] = []
     revised = suggestion.revised
@@ -208,7 +209,7 @@ def flag(suggestion: SuggestionDraft, original_resume: str, skills: list[str]) -
         if _in_resume(noun, resume_words, lower_resume_words, starts):
             continue
         # A sentence's first word is capitalized by grammar, not because it is a name.
-        if starts and _is_opening_verb(noun):
+        if starts and noun.lower() in COMMON_FIRST_WORDS:
             continue
         if not any(start <= match.start() < end for start, end in skill_spans):
             new_names.add(noun)
