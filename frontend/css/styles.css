@@ -88,3 +88,11 @@ button:disabled { cursor: not-allowed; opacity: .6; }
   #upload-btn { width: 100%; }
   input[type="file"] { padding: 12px; }
 }
+
+/* Sign-up consent and privacy policy page */
+.consent { display: flex; align-items: flex-start; gap: 8px; max-width: 60ch; font-size: .9rem; }
+.consent input { margin-top: 4px; flex-shrink: 0; }
+.site-footer { max-width: 760px; margin: 0 auto; padding: 0 16px 40px; font-size: .9rem; }
+.policy { max-width: 760px; margin: 0 auto 40px; }
+.policy h2 { font-size: 1.15rem; margin: 28px 0 8px; }
+.policy li { margin-bottom: 8px; }

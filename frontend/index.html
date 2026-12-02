@@ -27,6 +27,11 @@
           <label for="auth-password">Password (at least 8 characters)</label><br>
           <input type="password" id="auth-password" autocomplete="current-password" minlength="8" required>
         </p>
+        <!-- Checked only when registering. Login does not need it. -->
+        <p class="consent">
+          <input type="checkbox" id="privacy-consent">
+          <label for="privacy-consent">New accounts: I have read the <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. I understand my resume holds personal information, that Resume Reviewer stores it, and that parts of it are sent to a third-party AI service when I ask for rewrites.</label>
+        </p>
         <button type="submit" id="login-btn">Log in</button>
         <button type="button" class="secondary" id="register-btn">Register</button>
       </form>
@@ -75,6 +80,10 @@
       <div id="results-body"></div>
     </section>
   </main>
+
+  <footer class="site-footer">
+    <a href="privacy.html">Privacy Policy</a>
+  </footer>
 
   <script src="js/api.js"></script>
   <script src="js/app.js"></script>
