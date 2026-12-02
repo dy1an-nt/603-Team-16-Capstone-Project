@@ -16,6 +16,7 @@ const workspace = document.getElementById("workspace");
 
 function renderAccount(message) {
   const loggedIn = api.isLoggedIn();
+  const wasGuest = !landing.hidden;
   landing.hidden = loggedIn;
   workspace.hidden = !loggedIn;
   document.body.classList.toggle("is-guest", !loggedIn);
@@ -24,6 +25,9 @@ function renderAccount(message) {
   accountStatus.textContent = message ?? (loggedIn ? "Logged in." : "Not logged in.");
   if (!loggedIn) clearParsedResume();
   updateUploadControls();
+  // Hiding the landing section shifts the page up while the scroll position stays,
+  // which would leave the user below Step 1.
+  if (wasGuest && loggedIn) window.scrollTo(0, 0);
 }
 
 async function runAccountAction(action, successMessage) {
