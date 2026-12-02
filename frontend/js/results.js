@@ -5,6 +5,8 @@
 let analysisGeneration = 0;
 let analysisResumeId = null;
 let analyzing = false;
+// True while a rewrite suggestion request runs, so a new analysis cannot replace its panel.
+let revising = false;
 
 //read job description box
 function getJobDescription() {
@@ -82,6 +84,7 @@ function displayAnalysis(analysis) {
         resultsBody.append(issuesList);
     }
 
+    resultsBody.append(createRevisionPanel(analysis.id));
     resultsSection.hidden = false;
 }
 
@@ -164,12 +167,13 @@ function updateAnalysisControls() {
         analysisResumeId = resumeId;
         analysisGeneration += 1;
         analyzing = false;
+        revising = false;
         document.getElementById("results-body").replaceChildren();
         document.getElementById("results").hidden = true;
     }
 
     jobInput.disabled = !hasResume;
-    analyzeButton.disabled = !hasResume || analyzing;
+    analyzeButton.disabled = !hasResume || analyzing || revising;
     analyzeButton.textContent = analyzing ? "Analyzing..." : "Analyze";
 
     analysisHelp.textContent = hasResume
@@ -204,3 +208,182 @@ document.getElementById("analyze-btn").addEventListener("click", () => {
 
     runAnalysis(resumeId, getJobDescription());
 });
+
+function revisionElement(tag, text, className) {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    if (className) element.className = className;
+    return element;
+}
+
+function revisionButton(text) {
+    const button = revisionElement("button", text);
+    button.type = "button";
+    return button;
+}
+
+function createRevisionPanel(analysisId) {
+    const panel = revisionElement("section", "", "revision-panel");
+    const disclosure = revisionElement("p",
+        "Generating suggestions sends your resume text to a third-party AI service.", "muted");
+    const generate = revisionButton("Get rewrite suggestions");
+    const status = revisionElement("p", "");
+    status.setAttribute("role", "status");
+    const review = document.createElement("div");
+
+    async function runRevisionAction(action, pendingMessage, successMessage = "", fallbackMessage) {
+        const buttons = [...panel.querySelectorAll("button:not(:disabled)")];
+        buttons.forEach((button) => { button.disabled = true; });
+        const generation = analysisGeneration;
+        revising = true;
+        updateAnalysisControls();
+        status.classList.remove("error-message");
+        status.textContent = pendingMessage;
+
+        try {
+            const result = await action();
+            if (!panel.isConnected) return;
+            status.textContent = successMessage;
+            return result;
+        } catch (error) {
+            if (!panel.isConnected) return;
+            if (error.status === 401) {
+                renderAccount("Your session has expired. Log in again to review suggestions.");
+                return;
+            }
+            // fetch rejects with a TypeError and no status when the server can't be reached.
+            const networkError = error.status === undefined && error instanceof TypeError;
+            status.classList.add("error-message");
+            if (networkError) {
+                status.textContent = "Could not reach the server. Check your connection and try again.";
+            } else {
+                status.textContent = error.status === 502 && fallbackMessage
+                    ? fallbackMessage
+                    : error.message;
+            }
+        } finally {
+            buttons.forEach((button) => { button.disabled = false; });
+            // A resume change already reset `revising`.
+            if (generation === analysisGeneration) {
+                revising = false;
+                updateAnalysisControls();
+            }
+        }
+    }
+
+    function renderRevision(revision, focusedIndex, focusedChoice) {
+        review.replaceChildren();
+
+        if (revision.suggestions.length === 0) {
+            review.append(revisionElement("p", "No rewrite suggestions were returned."));
+            return;
+        }
+
+        review.append(revisionElement("p",
+            "Review every suggestion before using it. Flagged items add things not found in your resume.",
+            "revision-warning"));
+
+        if (revision.original_match_score != null && revision.new_match_score != null) {
+            review.append(revisionElement("p",
+                `Match score: ${revision.original_match_score} → ${revision.new_match_score}`));
+        }
+
+        let focusTarget;
+        revision.suggestions.forEach((suggestion, index) => {
+            const card = revisionElement("article", "", "suggestion-card");
+            card.append(revisionElement("h4", suggestion.section, "suggestion-section"));
+
+            if (suggestion.flagged) {
+                card.classList.add("suggestion-flagged");
+                const flag = revisionElement("div", "", "revision-warning");
+                flag.append(revisionElement("strong", "Flagged for review"));
+                const reasons = document.createElement("ul");
+                suggestion.flag_reasons.forEach((reason) => {
+                    reasons.append(revisionElement("li", reason));
+                });
+                flag.append(reasons);
+                card.append(flag);
+            }
+
+            const comparison = revisionElement("dl", "", "suggestion-comparison");
+            comparison.append(
+                revisionElement("dt", "Original"),
+                revisionElement("dd", suggestion.original, "section-text"),
+                revisionElement("dt", "Revised"),
+                revisionElement("dd", suggestion.revised, "section-text"),
+            );
+            card.append(comparison, revisionElement("p", `Reason: ${suggestion.reason}`));
+
+            if (suggestion.keywords_added.length > 0) {
+                const keywords = revisionElement("div", "", "suggestion-keywords");
+                keywords.append(revisionElement("span", "Keywords added"));
+                suggestion.keywords_added.forEach((keyword) => {
+                    keywords.append(revisionElement("span", keyword, "suggestion-tag"));
+                });
+                card.append(keywords);
+            }
+
+            const actions = revisionElement("div", "", "revision-actions");
+            for (const [label, accepted] of [["Accept", true], ["Reject", false]]) {
+                const button = revisionButton(label);
+                button.className = "secondary";
+                button.setAttribute("aria-pressed", String(suggestion.accepted === accepted));
+                button.addEventListener("click", async () => {
+                    // Already saved. Sending it again would only re-run the match score.
+                    if (suggestion.accepted === accepted) return;
+                    const updated = await runRevisionAction(
+                        () => api.updateRevision(revision.id, [{ index, accepted }]),
+                        "Saving decision...",
+                        "Decision saved.",
+                    );
+                    if (updated) renderRevision(updated, index, accepted);
+                });
+                if (index === focusedIndex && accepted === focusedChoice) focusTarget = button;
+                actions.append(button);
+            }
+            card.append(actions);
+            review.append(card);
+        });
+
+        const downloads = revisionElement("div", "", "revision-actions");
+        for (const format of ["txt", "docx"]) {
+            const button = revisionButton(`Download .${format}`);
+            button.addEventListener("click", async () => {
+                const blob = await runRevisionAction(
+                    () => api.exportRevision(revision.id, format),
+                    "Preparing download...",
+                );
+                if (!blob) return;
+
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = `resume-revised.${format}`;
+                panel.append(link);
+                link.click();
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            });
+            downloads.append(button);
+        }
+        review.append(downloads);
+        focusTarget?.focus();
+    }
+
+    generate.addEventListener("click", async () => {
+        const revision = await runRevisionAction(
+            () => api.createRevision(analysisId),
+            "Generating rewrite suggestions...",
+            "Rewrite suggestions are ready.",
+            "Suggestions are unavailable right now. Your ATS score is still valid. Try again.",
+        );
+        if (revision) {
+            generate.remove();
+            disclosure.remove();
+            renderRevision(revision);
+        }
+    });
+
+    panel.append(disclosure, generate, status, review);
+    return panel;
+}
