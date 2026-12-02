@@ -1,12 +1,14 @@
 
 """Analysis endpoint tests against a real PostgreSQL test database."""
 
+import io
 import json
 import os
 from pathlib import Path
 
 import psycopg
 import pytest
+from docx import Document
 from fastapi.testclient import TestClient
 from psycopg.conninfo import conninfo_to_dict
 from psycopg.rows import dict_row
@@ -605,3 +607,78 @@ def test_rescore_returns_502_without_model(client):
             "SELECT revised_text FROM revisions WHERE id = %s", (revision["id"],)
         ).fetchone()
     assert saved[0] is None
+
+
+def create_revision(client, headers, user_id):
+    use_llm(FakeLLM(JOB_JSON, SUGGESTIONS_JSON))
+    analysis = create_job_analysis(client, headers, create_resume(user_id))
+    return client.post(f"/analyses/{analysis['id']}/revisions", headers=headers).json()
+
+
+def test_export_before_any_decision_returns_original_text(client):
+    user = register(client)
+    headers = login(client)
+    revision = create_revision(client, headers, user["id"])
+
+    response = client.get(f"/revisions/{revision['id']}/export", headers=headers)
+
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "text/plain; charset=utf-8"
+    assert (
+        response.headers["content-disposition"]
+        == 'attachment; filename="resume-revised.txt"'
+    )
+    assert response.text.startswith("Jane Doe\njane@example.com\nExperience\nSoftware Engineer\n")
+
+
+def test_export_docx_uses_revised_text(client):
+    user = register(client)
+    headers = login(client)
+    revision = create_revision(client, headers, user["id"])
+    client.patch(
+        f"/revisions/{revision['id']}",
+        headers=headers,
+        json={"decisions": [{"index": 1, "accepted": True}]},
+    )
+
+    response = client.get(f"/revisions/{revision['id']}/export?fmt=docx", headers=headers)
+
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == (
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    )
+    assert (
+        response.headers["content-disposition"]
+        == 'attachment; filename="resume-revised.docx"'
+    )
+    text = [p.text for p in Document(io.BytesIO(response.content)).paragraphs]
+    assert "Software Engineer shipping Docker containers" in text
+
+
+def test_export_rejects_unknown_format(client):
+    user = register(client)
+    headers = login(client)
+    revision = create_revision(client, headers, user["id"])
+
+    response = client.get(f"/revisions/{revision['id']}/export?fmt=pdf", headers=headers)
+
+    assert response.status_code == 422
+
+
+def test_export_hides_missing_and_another_users_revision(client):
+    ann = register(client)
+    register(client, BOB)
+    revision = create_revision(client, login(client), ann["id"])
+    bob_headers = login(client, BOB)
+
+    other = client.get(f"/revisions/{revision['id']}/export", headers=bob_headers)
+    missing = client.get("/revisions/999999/export", headers=bob_headers)
+
+    assert other.status_code == 404
+    assert missing.status_code == 404
+
+
+def test_export_requires_authentication(client):
+    response = client.get("/revisions/1/export")
+
+    assert response.status_code == 401
