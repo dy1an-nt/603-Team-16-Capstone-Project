@@ -73,6 +73,14 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .secondary { background: #e8effb; color: #1c4c9e; }
 .danger { background: #fff; color: #a32929; border: 1px solid #dbb7b7; }
 #account-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+/* Sign-up consent. Overrides the full-width input and bold label rules above. */
+.consent { display: flex; align-items: flex-start; gap: 8px; font-size: .9rem; }
+.consent input { width: auto; margin-top: 4px; flex-shrink: 0; }
+.consent label { display: inline; font-weight: 400; margin: 0; }
+.site-footer { max-width: 760px; margin: 0 auto; padding: 0 16px 40px; font-size: .9rem; }
+.policy { max-width: 760px; margin: 0 auto 40px; }
+.policy h2 { font-size: 1.15rem; margin: 28px 0 8px; }
+.policy li { margin-bottom: 8px; }
 #account-status, #upload-status { margin-bottom: 0; overflow-wrap: anywhere; }
 .error-message { color: #a12323; }
 .success-message { color: #16633d; }
@@ -88,11 +96,3 @@ button:disabled { cursor: not-allowed; opacity: .6; }
   #upload-btn { width: 100%; }
   input[type="file"] { padding: 12px; }
 }
-
-/* Sign-up consent and privacy policy page */
-.consent { display: flex; align-items: flex-start; gap: 8px; max-width: 60ch; font-size: .9rem; }
-.consent input { margin-top: 4px; flex-shrink: 0; }
-.site-footer { max-width: 760px; margin: 0 auto; padding: 0 16px 40px; font-size: .9rem; }
-.policy { max-width: 760px; margin: 0 auto 40px; }
-.policy h2 { font-size: 1.15rem; margin: 28px 0 8px; }
-.policy li { margin-bottom: 8px; }
