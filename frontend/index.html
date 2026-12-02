@@ -8,13 +8,44 @@
 </head>
 <body>
   <header class="site-header">
-    <p class="eyebrow">YOUR NEXT OPPORTUNITY STARTS HERE</p>
+    <p class="eyebrow member-only">YOUR NEXT OPPORTUNITY STARTS HERE</p>
     <h1>Resume Reviewer</h1>
-    <p>See what an ATS can read before you apply.</p>
-    <p id="api-status" class="muted">Checking API...</p>
+    <p class="member-only">See what an ATS can read before you apply.</p>
+    <p id="api-status" class="muted member-only">Checking API...</p>
   </header>
 
   <main>
+    <!-- Shown only when logged out. renderAccount() in app.js toggles it. -->
+    <section id="landing" aria-labelledby="landing-title" hidden>
+      <h2 id="landing-title">Check your resume before a hiring system does.</h2>
+      <p class="landing-lede">Upload a PDF or Word (.docx) resume. See the text an applicant tracking system pulls out of it, a score for its format, and how well it fits a job you paste in.</p>
+      <button type="button" id="get-started">Get started</button>
+      <p class="landing-privacy muted">Scoring runs on our server. Your resume goes to an AI service only when you ask for rewrites, and then only its summary, experience, and projects. Delete your account and everything in it at any time.</p>
+
+      <figure class="specimen">
+        <div class="specimen-sheet">
+          <p class="specimen-section">Experience</p>
+          <p class="specimen-line">Built REST APIs in Python and PostgreSQL, deployed with <mark>Docker</mark></p>
+        </div>
+        <figcaption class="specimen-note">Docker isn't in your resume. Flagged so you can check it before you accept.</figcaption>
+      </figure>
+
+      <div class="landing-features">
+        <section>
+          <h3>Score the format</h3>
+          <p>A score from 0 to 100 based on fixed formatting rules, with each issue and how to fix it. The same resume gets the same score every time.</p>
+        </section>
+        <section>
+          <h3>Match a job</h3>
+          <p>Paste a job description to see which of its skills your resume covers and which it misses.</p>
+        </section>
+        <section>
+          <h3>Rewrite without inventing</h3>
+          <p>Suggested rewrites for your summary, experience, and projects. Any change that adds a skill, number, or name not in your resume is flagged.</p>
+        </section>
+      </div>
+    </section>
+
     <section class="card" id="account">
       <h2>Account</h2>
       <p class="muted">Log in to upload and save your resume, or register to get started.</p>
@@ -42,6 +73,7 @@
       <p id="account-status" class="muted" role="status"></p>
     </section>
 
+    <div id="workspace" hidden>
     <section class="card" id="upload">
       <p class="eyebrow">STEP 1</p>
       <h2>Upload your resume</h2>
@@ -67,9 +99,10 @@
       <p class="muted" id="analysis-help">Job matching and scoring will be available in a later milestone.</p>
       <label for="job-text">Job posting</label>
       <textarea disabled id="job-text" rows="8" placeholder="Paste the job description"></textarea>
-      <!-- NFR-13: privacy notice shown before analysis -->
+      <!-- NFR-13: privacy notice shown before analysis. Analysis sends only the job
+           text to the LLM (llm.extract_job_requirements). Update this if that changes. -->
       <p id="analysis-privacy-notice" class="muted">
-        If you add a job description, your resume text and the job description are sent to a third-party AI service. ATS-only analysis stays on our server.
+        If you add a job description, it is sent to a third-party AI service. Your resume stays on our server.
       </p>
     </section>
 
@@ -79,6 +112,7 @@
       <h2>Results</h2>
       <div id="results-body"></div>
     </section>
+    </div>
   </main>
 
   <footer class="site-footer">

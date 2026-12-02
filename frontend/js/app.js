@@ -11,13 +11,23 @@ const passwordInput = document.getElementById("auth-password");
 const accountActions = document.getElementById("account-actions");
 const accountStatus = document.getElementById("account-status");
 
+const landing = document.getElementById("landing");
+const workspace = document.getElementById("workspace");
+
 function renderAccount(message) {
   const loggedIn = api.isLoggedIn();
+  const wasGuest = !landing.hidden;
+  landing.hidden = loggedIn;
+  workspace.hidden = !loggedIn;
+  document.body.classList.toggle("is-guest", !loggedIn);
   authForm.hidden = loggedIn;
   accountActions.hidden = !loggedIn;
   accountStatus.textContent = message ?? (loggedIn ? "Logged in." : "Not logged in.");
   if (!loggedIn) clearParsedResume();
   updateUploadControls();
+  // Hiding the landing section shifts the page up while the scroll position stays,
+  // which would leave the user below Step 1.
+  if (wasGuest && loggedIn) window.scrollTo(0, 0);
 }
 
 async function runAccountAction(action, successMessage) {
@@ -35,6 +45,12 @@ async function runAccountAction(action, successMessage) {
     buttons.forEach((b) => { b.disabled = false; });
   }
 }
+
+document.getElementById("get-started").addEventListener("click", () => {
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.getElementById("account").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" });
+  emailInput.focus({ preventScroll: true });
+});
 
 authForm.addEventListener("submit", (event) => {
   event.preventDefault();
