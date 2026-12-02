@@ -88,3 +88,52 @@ button:disabled { cursor: not-allowed; opacity: .6; }
   #upload-btn { width: 100%; }
   input[type="file"] { padding: 12px; }
 }
+
+.revision-panel {
+  border-top: 1px solid var(--border);
+  margin-top: 24px;
+  padding-top: 12px;
+}
+
+.revision-panel [role="status"]:empty { margin: 0; }
+
+.suggestion-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+
+.suggestion-card.suggestion-flagged { border-color: #b4781d; }
+.suggestion-section { margin: 0 0 8px; text-transform: capitalize; }
+
+.revision-warning {
+  background: #fff4d6;
+  color: #653d09;
+  padding: 10px 12px;
+  border-radius: 8px;
+}
+
+.revision-warning ul { margin: 4px 0 0; padding-left: 20px; }
+.suggestion-comparison dt { font-weight: 600; }
+.suggestion-comparison dd { margin: 0 0 8px; }
+
+.revision-actions, .suggestion-keywords {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.suggestion-keywords { margin-bottom: 12px; }
+.suggestion-tag {
+  background: var(--bg);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+
+.revision-actions button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+}

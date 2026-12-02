@@ -11,11 +11,12 @@ function errorMessage(body, status) {
   return detail || `Request failed: ${status}`;
 }
 
-async function apiRequest(path, options = {}) {
+async function apiRequest(path, options = {}, responseType = "json") {
   const token = sessionStorage.getItem(TOKEN_KEY);
   const headers = { ...options.headers };
   if (token) headers.Authorization = `Bearer ${token}`;
   const resp = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  if (resp.ok && responseType === "blob") return resp.blob();
   // 204 has no body even when the server labels it JSON.
   const body = resp.status !== 204 && resp.headers.get("content-type")?.includes("application/json")
     ? await resp.json()
@@ -75,4 +76,14 @@ const api = {
       body: JSON.stringify(body),
     });
   },
+  createRevision: (analysisId) =>
+    apiRequest(`/analyses/${analysisId}/revisions`, { method: "POST" }),
+  updateRevision: (id, decisions) =>
+    apiRequest(`/revisions/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ decisions }),
+    }),
+  exportRevision: (id, format) =>
+    apiRequest(`/revisions/${id}/export?fmt=${format}`, {}, "blob"),
 };
