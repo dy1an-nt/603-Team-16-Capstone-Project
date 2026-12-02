@@ -20,7 +20,7 @@
       <h2 id="landing-title">Check your resume before a hiring system does.</h2>
       <p class="landing-lede">Upload a PDF or Word (.docx) resume. See the text an applicant tracking system pulls out of it, a score for its format, and how well it fits a job you paste in.</p>
       <button type="button" id="get-started">Get started</button>
-      <p class="landing-privacy muted">Format scoring runs on our server. Your resume goes to an AI service only when you add a job description or ask for rewrites. Delete your account and everything in it at any time.</p>
+      <p class="landing-privacy muted">Scoring runs on our server. Your resume goes to an AI service only when you ask for rewrites, and then only its summary, experience, and projects. Delete your account and everything in it at any time.</p>
 
       <figure class="specimen">
         <div class="specimen-sheet">
@@ -94,9 +94,10 @@
       <p class="muted" id="analysis-help">Job matching and scoring will be available in a later milestone.</p>
       <label for="job-text">Job posting</label>
       <textarea disabled id="job-text" rows="8" placeholder="Paste the job description"></textarea>
-      <!-- NFR-13: privacy notice shown before analysis -->
+      <!-- NFR-13: privacy notice shown before analysis. Analysis sends only the job
+           text to the LLM (llm.extract_job_requirements). Update this if that changes. -->
       <p id="analysis-privacy-notice" class="muted">
-        If you add a job description, your resume text and the job description are sent to a third-party AI service. ATS-only analysis stays on our server.
+        If you add a job description, it is sent to a third-party AI service. Your resume stays on our server.
       </p>
     </section>
 
