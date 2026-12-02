@@ -71,7 +71,7 @@ def client(monkeypatch):
 
 
 def register(client, credentials=ANN):
-    response = client.post("/auth/register", json=credentials)
+    response = client.post("/auth/register", json={**credentials, "privacy_accepted": True})
     assert response.status_code == 201, response.text
     return response.json()
 

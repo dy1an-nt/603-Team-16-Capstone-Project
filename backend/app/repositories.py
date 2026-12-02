@@ -25,15 +25,19 @@ class UserRepository:
     def __init__(self, conn: psycopg.Connection):
         self.conn = conn
 
-    def create(self, email: str, password_hash: str) -> int:
-        """Raises EmailTaken if the email is already registered."""
+    def create(self, email: str, password_hash: str, privacy_accepted: bool = False) -> int:
+        """Raises EmailTaken if the email is already registered.
+
+        privacy_accepted stores the current time as privacy_accepted_at.
+        """
         # A savepoint, so a duplicate email does not abort the caller's transaction.
         # Not conn.transaction(): as a connection's first statement it commits on exit.
         self.conn.execute("SAVEPOINT create_user")
         try:
             row = self.conn.execute(
-                "INSERT INTO users (email, password_hash) VALUES (%s, %s) RETURNING id",
-                (_normalize_email(email), password_hash),
+                "INSERT INTO users (email, password_hash, privacy_accepted_at)"
+                " VALUES (%s, %s, CASE WHEN %s THEN now() END) RETURNING id",
+                (_normalize_email(email), password_hash, privacy_accepted),
             ).fetchone()
         except UniqueViolation as e:
             self.conn.execute("ROLLBACK TO SAVEPOINT create_user")

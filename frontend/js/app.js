@@ -66,7 +66,7 @@ document.getElementById("register-btn").addEventListener("click", () => {
   privacyConsent.required = false;
   if (!valid) return;
   runAccountAction(
-    () => api.register(emailInput.value, passwordInput.value),
+    () => api.register(emailInput.value, passwordInput.value, privacyConsent.checked),
     "Account created. Log in to continue.",
   );
 });

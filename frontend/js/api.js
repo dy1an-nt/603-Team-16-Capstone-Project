@@ -31,11 +31,11 @@ async function apiRequest(path, options = {}) {
 
 const api = {
   health: () => apiRequest("/health"),
-  register: (email, password) =>
+  register: (email, password, privacyAccepted) =>
     apiRequest("/auth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, privacy_accepted: privacyAccepted }),
     }),
   login: async (email, password) => {
     const body = await apiRequest("/auth/login", {

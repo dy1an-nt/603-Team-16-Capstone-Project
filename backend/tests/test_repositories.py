@@ -98,6 +98,15 @@ def test_user_get_omits_password_hash(repos):
     assert "password_hash" not in repos.users.get(make_user(repos))
 
 
+def test_user_create_records_privacy_acceptance_only_when_given(conn, repos):
+    accepted = repos.users.create("ann@example.com", "hash", privacy_accepted=True)
+    not_accepted = make_user(repos, "bob@example.com")
+    rows = conn.execute("SELECT id, privacy_accepted_at FROM users").fetchall()
+    accepted_at = {row["id"]: row["privacy_accepted_at"] for row in rows}
+    assert accepted_at[accepted] is not None
+    assert accepted_at[not_accepted] is None
+
+
 def test_rejects_duplicate_email_and_keeps_transaction_usable(repos):
     make_user(repos, "ann@example.com")
     with pytest.raises(EmailTaken):

@@ -83,13 +83,15 @@ The frontend should show `detail` when it is a string and the first item's
 
 ### POST /auth/register (FR-1)
 
-No auth. Creates an account. Does not log the user in.
+No auth. Creates an account. Does not log the user in. `privacy_accepted`
+must be `true`: the user ticked the privacy policy box (NFR-13). The server
+stores the time as `users.privacy_accepted_at`.
 
 ```http
 POST /auth/register
 Content-Type: application/json
 
-{ "email": "sam@example.com", "password": "correct-horse" }
+{ "email": "sam@example.com", "password": "correct-horse", "privacy_accepted": true }
 ```
 
 `201 Created`
@@ -98,7 +100,8 @@ Content-Type: application/json
 { "id": 7, "email": "sam@example.com", "created_at": "2026-10-14T18:02:11Z" }
 ```
 
-Errors: `409` email taken, `422` invalid email or password under 8 characters.
+Errors: `409` email taken, `422` invalid email, password under 8 characters,
+or `privacy_accepted` missing or not `true`.
 
 ### POST /auth/login (FR-2)
 
