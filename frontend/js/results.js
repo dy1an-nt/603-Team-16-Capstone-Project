@@ -5,6 +5,8 @@
 let analysisGeneration = 0;
 let analysisResumeId = null;
 let analyzing = false;
+// True while a rewrite suggestion request runs, so a new analysis cannot replace its panel.
+let revising = false;
 
 //read job description box
 function getJobDescription() {
@@ -165,12 +167,13 @@ function updateAnalysisControls() {
         analysisResumeId = resumeId;
         analysisGeneration += 1;
         analyzing = false;
+        revising = false;
         document.getElementById("results-body").replaceChildren();
         document.getElementById("results").hidden = true;
     }
 
     jobInput.disabled = !hasResume;
-    analyzeButton.disabled = !hasResume || analyzing;
+    analyzeButton.disabled = !hasResume || analyzing || revising;
     analyzeButton.textContent = analyzing ? "Analyzing..." : "Analyze";
 
     analysisHelp.textContent = hasResume
@@ -231,6 +234,9 @@ function createRevisionPanel(analysisId) {
     async function runRevisionAction(action, pendingMessage, successMessage = "", fallbackMessage) {
         const buttons = [...panel.querySelectorAll("button:not(:disabled)")];
         buttons.forEach((button) => { button.disabled = true; });
+        const generation = analysisGeneration;
+        revising = true;
+        updateAnalysisControls();
         status.classList.remove("error-message");
         status.textContent = pendingMessage;
 
@@ -245,28 +251,41 @@ function createRevisionPanel(analysisId) {
                 renderAccount("Your session has expired. Log in again to review suggestions.");
                 return;
             }
+            // fetch rejects with a TypeError and no status when the server can't be reached.
+            const networkError = error.status === undefined && error instanceof TypeError;
             status.classList.add("error-message");
-            status.textContent = error.status === 502 && fallbackMessage
-                ? fallbackMessage
-                : error.message;
+            if (networkError) {
+                status.textContent = "Could not reach the server. Check your connection and try again.";
+            } else {
+                status.textContent = error.status === 502 && fallbackMessage
+                    ? fallbackMessage
+                    : error.message;
+            }
         } finally {
             buttons.forEach((button) => { button.disabled = false; });
+            // A resume change already reset `revising`.
+            if (generation === analysisGeneration) {
+                revising = false;
+                updateAnalysisControls();
+            }
         }
     }
 
     function renderRevision(revision, focusedIndex, focusedChoice) {
-        const warning = revisionElement("p",
+        review.replaceChildren();
+
+        if (revision.suggestions.length === 0) {
+            review.append(revisionElement("p", "No rewrite suggestions were returned."));
+            return;
+        }
+
+        review.append(revisionElement("p",
             "Review every suggestion before using it. Flagged items add things not found in your resume.",
-            "revision-warning");
-        review.replaceChildren(warning);
+            "revision-warning"));
 
         if (revision.original_match_score != null && revision.new_match_score != null) {
             review.append(revisionElement("p",
                 `Match score: ${revision.original_match_score} → ${revision.new_match_score}`));
-        }
-
-        if (revision.suggestions.length === 0) {
-            review.append(revisionElement("p", "No rewrite suggestions were returned."));
         }
 
         let focusTarget;
@@ -310,6 +329,8 @@ function createRevisionPanel(analysisId) {
                 button.className = "secondary";
                 button.setAttribute("aria-pressed", String(suggestion.accepted === accepted));
                 button.addEventListener("click", async () => {
+                    // Already saved. Sending it again would only re-run the match score.
+                    if (suggestion.accepted === accepted) return;
                     const updated = await runRevisionAction(
                         () => api.updateRevision(revision.id, [{ index, accepted }]),
                         "Saving decision...",
