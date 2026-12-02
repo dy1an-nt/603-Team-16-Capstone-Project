@@ -33,9 +33,16 @@ def test_docx_normalizes_windows_line_endings():
 
 
 def test_docx_drops_characters_xml_cannot_hold():
-    out = paragraphs(exporter.build("Jane\x00 Doe\x0c\nSkills\x07", "docx"))
+    out = paragraphs(exporter.build("Jane\x00 Doe\x0c\nSkills\x07\ufffe\uffff", "docx"))
 
     assert out == ["Jane Doe", "Skills"]
+
+
+def test_docx_does_not_carry_template_metadata():
+    properties = Document(io.BytesIO(exporter.build(RESUME, "docx"))).core_properties
+
+    assert properties.author == ""
+    assert properties.created.year >= 2026
 
 
 def test_docx_accepts_empty_text():
