@@ -6,6 +6,9 @@ CREATE TABLE IF NOT EXISTS users (
     id            SERIAL PRIMARY KEY,
     email         TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
+    -- When the user ticked the privacy policy box at sign-up (NFR-13).
+    -- Null for accounts made before the box existed.
+    privacy_accepted_at TIMESTAMPTZ,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

@@ -15,6 +15,11 @@ class Credentials(BaseModel):
     password: str = Field(min_length=8)
 
 
+class Registration(Credentials):
+    # The privacy policy checkbox at sign-up (NFR-13). Missing or false is a 422.
+    privacy_accepted: Literal[True]
+
+
 class UserOut(BaseModel):
     id: int
     email: EmailStr

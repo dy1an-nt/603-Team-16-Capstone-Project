@@ -57,10 +57,16 @@ authForm.addEventListener("submit", (event) => {
   runAccountAction(() => api.login(emailInput.value, passwordInput.value), "Logged in.");
 });
 
+const privacyConsent = document.getElementById("privacy-consent");
+
 document.getElementById("register-btn").addEventListener("click", () => {
-  if (!authForm.reportValidity()) return;
+  // Required only here, so logging in to an existing account never asks for it.
+  privacyConsent.required = true;
+  const valid = authForm.reportValidity();
+  privacyConsent.required = false;
+  if (!valid) return;
   runAccountAction(
-    () => api.register(emailInput.value, passwordInput.value),
+    () => api.register(emailInput.value, passwordInput.value, privacyConsent.checked),
     "Account created. Log in to continue.",
   );
 });

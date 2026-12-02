@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy - Resume Reviewer</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <p><a href="index.html">Back to Resume Reviewer</a></p>
+    <h1>Privacy Policy</h1>
+    <p class="muted">Last updated December 2, 2026</p>
+  </header>
+
+  <!-- Keep this page in step with the code: db/schema.sql for what is stored, app/services/llm.py
+       for what is sent to Groq. Change the date when the content changes. -->
+  <main class="card policy">
+    <p>Resume Reviewer is a student project built by CSC 603 Team 16. It is not a commercial service. This page explains what the app stores when you use it, who else receives it, and how to delete it.</p>
+
+    <h2>Your resume contains sensitive information</h2>
+    <p>A resume usually holds your name, email, phone number, location, work history, and education. When you upload one, you are giving us that information. Before you upload, remove anything you do not want stored, such as your home address, date of birth, or any government ID number.</p>
+
+    <h2>What we store</h2>
+    <ul>
+      <li><strong>Your account:</strong> your email address, the date you registered, and the time you accepted this policy. Your password is stored only as a bcrypt hash, never as plain text.</li>
+      <li><strong>Your resume:</strong> the file name, the text read from the file, and that text split into sections. The file itself is read in a temporary folder and is not kept.</li>
+      <li><strong>Job descriptions</strong> you paste in.</li>
+      <li><strong>Your results:</strong> ATS scores, match scores, issues found, keywords, rewrite suggestions, and whether you accepted or rejected each one.</li>
+    </ul>
+
+    <h2>How we use it</h2>
+    <p>Only to run the features you ask for: reading your resume, scoring it, matching it to a job, and suggesting rewrites. We do not sell it, show ads, or use it to train AI models.</p>
+
+    <h2>Who else receives it</h2>
+    <ul>
+      <li><strong>Groq, an AI service.</strong> If you add a job description, its text is sent to Groq to pull out the job's requirements. Your resume is not sent for this. If you ask for rewrite suggestions, the summary, experience, and projects sections of your resume, plus the job's requirements, are sent to Groq. Your name, contact details, education, and skills sections are not sent. Groq handles this data under its own privacy policy.</li>
+      <li><strong>Hosting providers.</strong> The app runs on Google Cloud Run and the database is hosted by Neon. They store and process the data above so the app can work.</li>
+      <li><strong>The project team.</strong> Team members can access the database to build, test, and grade the project.</li>
+    </ul>
+    <p>ATS scoring and match scoring run on our own server and do not send your resume anywhere.</p>
+
+    <h2>How we protect it</h2>
+    <ul>
+      <li>Every request for your resumes or results must come from your logged-in account. No other user can see them.</li>
+      <li>Your login is kept in your browser's session storage and is gone when you close the tab. The app sets no cookies.</li>
+      <li>Resume text is not written to the server's logs.</li>
+    </ul>
+
+    <h2>How long we keep it, and how to delete it</h2>
+    <p>We keep your data until you delete it. Use <strong>Delete account</strong> in the app to remove your account and every resume, job description, analysis, and revision tied to it. Deleted data can remain for a limited time in the database provider's backups, and for up to 7 days in the team's development copies of the database, before it expires.</p>
+
+    <h2>Changes to this policy</h2>
+    <p>If the app starts collecting or sharing data in a new way, we will update this page and its date.</p>
+  </main>
+</body>
+</html>

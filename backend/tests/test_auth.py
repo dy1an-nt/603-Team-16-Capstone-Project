@@ -71,7 +71,7 @@ def count(table: str) -> int:
 
 
 def register(client, creds=ANN):
-    return client.post("/auth/register", json=creds)
+    return client.post("/auth/register", json={**creds, "privacy_accepted": True})
 
 
 def login(client, creds=ANN) -> dict:
@@ -97,6 +97,16 @@ def test_register_stores_a_bcrypt_hash_not_the_password(client):
     assert ANN["password"] not in stored
 
 
+def test_register_stores_when_privacy_policy_was_accepted(client):
+    register(client)
+    with psycopg.connect(TEST_DB) as conn:
+        accepted_at, created_at = conn.execute(
+            "SELECT privacy_accepted_at, created_at FROM users"
+        ).fetchone()
+    assert accepted_at is not None
+    assert abs((accepted_at - created_at).total_seconds()) < 5
+
+
 def test_register_does_not_log_in(client):
     resp = register(client)
     assert "access_token" not in resp.json()
@@ -113,10 +123,12 @@ def test_register_duplicate_email_is_409_in_any_case(client):
 @pytest.mark.parametrize(
     ("body", "field"),
     [
-        ({"email": "not-an-email", "password": "correct-horse"}, "email"),
-        ({"email": "ann@example.com", "password": "short"}, "password"),
-        ({"email": "ann@example.com"}, "password"),
-        ({"password": "correct-horse"}, "email"),
+        ({"email": "not-an-email", "password": "correct-horse", "privacy_accepted": True}, "email"),
+        ({"email": "ann@example.com", "password": "short", "privacy_accepted": True}, "password"),
+        ({"email": "ann@example.com", "privacy_accepted": True}, "password"),
+        ({"password": "correct-horse", "privacy_accepted": True}, "email"),
+        ({**ANN, "privacy_accepted": False}, "privacy_accepted"),
+        (ANN, "privacy_accepted"),
     ],
 )
 def test_register_invalid_input_is_422_list(client, body, field):
