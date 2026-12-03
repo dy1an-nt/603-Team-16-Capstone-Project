@@ -5,6 +5,7 @@ from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 from docx import Document
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
@@ -229,7 +230,7 @@ def test_docx_without_page_count_skips_page_rule():
 
 
 def test_docx_column_setting_is_detected_without_libreoffice(monkeypatch):
-    monkeypatch.setattr(parser, "_convert_docx_to_pdf", lambda _: None)
+    monkeypatch.setattr(parser, "convert_docx_to_pdf", lambda _: None)
 
     document = Document()
     document.add_paragraph("Jane Doe")
@@ -249,7 +250,7 @@ def test_docx_column_setting_is_detected_without_libreoffice(monkeypatch):
 
 
 def test_docx_header_footer_comes_from_docx_parts_not_rendered_pdf(monkeypatch):
-    monkeypatch.setattr(parser, "_convert_docx_to_pdf", lambda _: b"pdf")
+    monkeypatch.setattr(parser, "convert_docx_to_pdf", lambda _: b"pdf")
     monkeypatch.setattr(
         parser,
         "_inspect_pdf_layout",
@@ -268,7 +269,7 @@ def test_docx_header_footer_comes_from_docx_parts_not_rendered_pdf(monkeypatch):
 
 
 def test_docx_upload_survives_bad_column_setting(monkeypatch):
-    monkeypatch.setattr(parser, "_convert_docx_to_pdf", lambda _: None)
+    monkeypatch.setattr(parser, "convert_docx_to_pdf", lambda _: None)
 
     document = Document()
     document.add_paragraph("Jane Doe")
@@ -431,3 +432,30 @@ def test_word_split_at_its_hyphen_rejoins_without_a_space():
     )
 
     assert text.endswith("AWS full-stack services in Python")
+
+
+def test_heading_left_of_the_body_does_not_hide_a_wrapped_line():
+    # The heading sits left of the body text. Mirroring the heading's margin
+    # would put the right edge past where the bullet line ran out of room.
+    text, _ = pdf_text(
+        [(30, 728, "EXPERIENCE"), (72, 714, FULL_LINE), (82, 700, "using JWT and bcrypt.")]
+    )
+
+    assert text.splitlines()[1].endswith("moved its stack to AWS using JWT and bcrypt.")
+
+
+@pytest.mark.parametrize(
+    ("starts", "ends", "edge"),
+    [
+        # Body at 72, heading at 30: mirror the body, not the heading.
+        ([30, 72, 72, 82], [100, 500, 540, 400], 540),
+        # Mostly bullets at 82, but a line reaches 545: no line runs past the edge.
+        ([60, 82, 82, 82], [545, 400, 410, 420], 545),
+        # Never past the mirror of the leftmost line.
+        ([72, 72, 72], [560, 300, 300], 540),
+    ],
+)
+def test_right_edge(starts, ends, edge):
+    lines = [{"x0": x0, "x1": x1} for x0, x1 in zip(starts, ends, strict=True)]
+
+    assert parser._right_edge(PAGE_WIDTH, lines) == edge

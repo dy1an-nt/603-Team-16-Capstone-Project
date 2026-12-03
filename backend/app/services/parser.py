@@ -41,6 +41,12 @@ SECTION_ALIASES: dict[str, list[str]] = {
     "additional": ["additional"],
 }
 
+# A heading may put a few words before the section name, as in "Relevant
+# Skills" or "SELECTED TECHNICAL PROJECTS".
+MAX_HEADING_QUALIFIERS = 3
+# Short words a title-case heading may leave lowercase.
+_HEADING_SMALL_WORDS = {"and", "of", "&", "/"}
+
 # Top and bottom share of a page treated as the header or footer area.
 HEADER_FOOTER_BAND = 0.08
 
@@ -245,13 +251,48 @@ def _map_cids(text: str) -> str:
     return CID_TOKEN.sub(lambda m: CID_REPLACEMENTS.get(m.group(0), m.group(0)), text)
 
 
+def heading_section(line: str) -> str | None:
+    """The section a line names when the whole line is a heading, else None.
+
+    The line is a section name, optionally after up to
+    MAX_HEADING_QUALIFIERS plain words ("Relevant Skills"). With qualifiers,
+    the line must be all caps or title case, so a sentence ending in "skills"
+    or a job line like "Manager, Customer Experience" is not a heading.
+    """
+
+    stripped = line.strip().rstrip(":").strip()
+    words = stripped.lower().split()
+    if not words:
+        return None
+    for name, aliases in SECTION_ALIASES.items():
+        for alias in aliases:
+            size = len(alias.split())
+            if words[-size:] != alias.split():
+                continue
+            extra = len(words) - size
+            if extra == 0:
+                return name
+            if extra <= MAX_HEADING_QUALIFIERS and _looks_like_heading(stripped):
+                return name
+    return None
+
+
+def _looks_like_heading(text: str) -> bool:
+    words = text.split()
+    plain = (word.replace("-", "").isalpha() or word.lower() in _HEADING_SMALL_WORDS
+             for word in words)
+    if not all(plain):
+        return False
+    if text.isupper():
+        return True
+    return all(word[0].isupper() or word.lower() in _HEADING_SMALL_WORDS for word in words)
+
+
 def _is_heading(text: str) -> bool:
     stripped = text.strip().rstrip(":").strip()
     if stripped.isupper():
         return True
-    return any(
-        stripped.lower() in aliases for aliases in SECTION_ALIASES.values()
-    )
+    return heading_section(stripped) is not None
 
 
 def _has_gap(line: dict) -> bool:
@@ -291,6 +332,21 @@ def _continues(prev: dict, line: dict, text: str, joined: str, item_x0: float,
     return prev["x1"] + char_width * (len(first_word) + 1) > right_edge
 
 
+def _right_edge(page_width: float, lines: list[dict]) -> float:
+    """Where body text on the page runs out of room.
+
+    Mirrors the body text's left margin (the median line start), since a
+    heading set further left than the body would put the edge too far right
+    and hide wrapped lines. The longest line alone cannot set the edge, or it
+    would always look wrapped, but no line runs past the edge.
+    """
+
+    starts = sorted(line["x0"] for line in lines)
+    body_edge = page_width - starts[(len(starts) - 1) // 2]
+    widest = max(line["x1"] for line in lines)
+    return min(page_width - starts[0], max(body_edge, widest))
+
+
 def _page_text(page) -> str:
     """A page's text with known CID glyphs mapped and wrapped lines rejoined."""
 
@@ -298,9 +354,7 @@ def _page_text(page) -> str:
     if not lines:
         return ""
 
-    # Assume even side margins. The longest line cannot set the edge, or it
-    # would always look wrapped.
-    right_edge = page.width - min(line["x0"] for line in lines)
+    right_edge = _right_edge(page.width, lines)
     out: list[str] = []
     item_x0 = 0.0
     prev = None
@@ -349,11 +403,12 @@ def has_unusual_symbols(text: str) -> bool:
     return False
 
 
-def _convert_docx_to_pdf(data: bytes) -> bytes | None:
+def convert_docx_to_pdf(data: bytes) -> bytes | None:
     """Convert DOCX bytes to PDF using LibreOffice.
 
-    Returns None when LibreOffice is missing, times out, or fails, so the
-    upload still succeeds with the checks python-docx can do on its own.
+    Returns None when LibreOffice is missing, times out, or fails. Uploads
+    then fall back to the checks python-docx can do on its own, and the PDF
+    export returns an error.
     """
 
     with tempfile.TemporaryDirectory() as temp_dir:
@@ -382,14 +437,14 @@ def _convert_docx_to_pdf(data: bytes) -> bytes | None:
                 check=False,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
-            logger.warning("DOCX layout check skipped: %s", type(exc).__name__)
+            logger.warning("LibreOffice conversion failed: %s", type(exc).__name__)
             return None
 
         pdf_path = temp_path / "resume.pdf"
 
         if result.returncode != 0 or not pdf_path.exists():
             logger.warning(
-                "DOCX layout check skipped: LibreOffice exited with %s",
+                "LibreOffice conversion failed: exited with %s",
                 result.returncode,
             )
             return None
@@ -506,7 +561,7 @@ def extract_document(data: bytes, filename: str) -> tuple[str, dict]:
     if extension == "docx":
         # Page count and rendered layout need LibreOffice. Run it only after
         # the text is known to be usable.
-        layout_pdf = _convert_docx_to_pdf(data)
+        layout_pdf = convert_docx_to_pdf(data)
         layout = _safe_pdf_layout(layout_pdf) if layout_pdf else {}
 
         metadata["page_count"] = layout.get("page_count")
@@ -535,6 +590,13 @@ def split_sections(text: str) -> dict[str, str]:
 
     for line in text.splitlines():
         remaining = line.strip()
+
+        # A whole-line heading such as "Relevant Skills".
+        heading = heading_section(remaining)
+        if heading is not None:
+            current = heading
+            sections.setdefault(current, [])
+            continue
 
         # Recognize headings at the beginning of a line.
         while remaining:

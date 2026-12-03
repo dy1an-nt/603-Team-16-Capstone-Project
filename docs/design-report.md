@@ -368,7 +368,7 @@ The app deploys at $0 to Google Cloud Run (FastAPI serving both the API and the 
 
 | Component | Platform | Free allowance | Why |
 | --- | --- | --- | --- |
-| Backend and frontend | [Google Cloud Run](https://cloud.google.com/run/pricing) | 2M requests, 360,000 GB-seconds, 180,000 vCPU-seconds per month | Memory is configurable (2 GB fits Sentence Transformers); scales to zero; deploys from source without a Dockerfile |
+| Backend and frontend | [Google Cloud Run](https://cloud.google.com/run/pricing) | 2M requests, 360,000 GB-seconds, 180,000 vCPU-seconds per month | Memory is configurable (2 GB fits Sentence Transformers); scales to zero; deploys from source, building the repo's `Dockerfile` with Cloud Build |
 | Database | [Neon](https://neon.com/pricing) Postgres | 1 GB storage, 100 compute-hours per month, no expiry | Free plan is permanent, unlike Render's 30-day free database |
 | LLM | Groq API | Free developer tier | Already chosen in Section 7 |
 
@@ -397,7 +397,7 @@ The service reads the same variables as `.env.example`. In production they are s
 
 - Serve `frontend/` from FastAPI with `StaticFiles`, so one service hosts both and CORS is not needed in production.
 - Change `API_BASE` in `frontend/js/api.js` to a relative path (`""`) so it works locally and in production.
-- Add a root `requirements.txt` that includes `-r backend/requirements.txt`, and a `Procfile`: `web: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+- Add a root `Dockerfile`. It installs Python 3.11, LibreOffice Writer (headless) with Liberation fonts for PDF export and DOCX page counts, CPU-only PyTorch, and the MiniLM model, then runs `cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT`. With a `Dockerfile` present, `gcloud run deploy --source .` builds it instead of using buildpacks, so no `Procfile` is needed.
 - Load the MiniLM embedding model once at startup, not per request.
 
 ### Deploy steps
@@ -434,7 +434,7 @@ gcloud run deploy resume-reviewer \
 
 ### Limitations
 
-- First request after idle waits a few seconds for Cloud Run to start and for Neon to resume.
+- First request after idle waits a few seconds for Cloud Run to start and for Neon to resume. The MiniLM model ships in the image, so a cold start loads it from disk instead of downloading it.
 - Uploaded files are not stored on disk; only extracted text is saved in the database, so the service stays stateless.
 - The Google billing account requires a card on file, even though usage stays within the free allowance.
 

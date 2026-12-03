@@ -2,6 +2,7 @@ import base64
 from io import BytesIO
 
 import numpy as np
+import pytest
 from docx import Document
 
 from app.schemas import JobRequirements, Suggestion, SuggestionDraft
@@ -37,6 +38,47 @@ def test_split_sections():
     assert "jane@example.com" in sections["contact"]
     assert "REST APIs" in sections["experience"]
     assert "Python" in sections["skills"]
+
+
+@pytest.mark.parametrize(
+    ("line", "section"),
+    [
+        ("Skills", "skills"),
+        ("Technical Skills:", "skills"),
+        ("RELEVANT SKILLS", "skills"),
+        ("Relevant Skills", "skills"),
+        ("SELECTED TECHNICAL PROJECTS", "projects"),
+        ("Leadership & Volunteer Experience", "experience"),
+        ("CAREER SUMMARY", "summary"),
+        ("HANDS-ON PROJECTS", "projects"),
+        # Sentences, lowercase phrases and long lines are not headings.
+        ("Built strong communication skills", None),
+        ("python and sql skills", None),
+        ("FIVE KEY CROSS TEAM PROJECTS", None),
+        ("Manager, Customer Experience", None),
+        ("2024 Capstone Projects", None),
+        ("Skills: Python, SQL", None),
+        ("", None),
+    ],
+)
+def test_heading_section(line, section):
+    assert parser.heading_section(line) == section
+
+
+def test_split_sections_reads_qualified_headings():
+    text = (
+        "Jane Doe\nPROFILE\nBackend developer.\nRELEVANT SKILLS\nPython, SQL\n"
+        "WORK EXPERIENCE\nAcme | Engineer 2023 - Present\n"
+        "SELECTED TECHNICAL PROJECTS\nVoyaGo | Team Project\nEDUCATION\nB.S. CS"
+    )
+
+    sections = parser.split_sections(text)
+
+    assert sections["summary"] == "Backend developer."
+    assert sections["skills"] == "Python, SQL"
+    assert sections["experience"] == "Acme | Engineer 2023 - Present"
+    assert sections["projects"] == "VoyaGo | Team Project"
+    assert sections["education"] == "B.S. CS"
 
 
 def test_ats_score_is_deterministic_and_flags_missing():
@@ -760,7 +802,7 @@ def test_extract_document_detects_docx_structure(monkeypatch):
     # Keep this test independent of a local LibreOffice installation.
     monkeypatch.setattr(
         parser,
-        "_convert_docx_to_pdf",
+        "convert_docx_to_pdf",
         lambda _: b"mock-pdf",
     )
     monkeypatch.setattr(
@@ -808,7 +850,7 @@ def test_extract_document_detects_header_image(monkeypatch):
 
     monkeypatch.setattr(
         parser,
-        "_convert_docx_to_pdf",
+        "convert_docx_to_pdf",
         lambda _: b"mock-pdf",
     )
     monkeypatch.setattr(

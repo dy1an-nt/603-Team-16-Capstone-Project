@@ -354,19 +354,19 @@ function createRevisionPanel(analysisId) {
         });
 
         const downloads = revisionElement("div", "", "revision-actions");
-        for (const format of ["txt", "docx"]) {
+        for (const format of ["txt", "docx", "pdf"]) {
             const button = revisionButton(`Download .${format}`);
             button.addEventListener("click", async () => {
-                const blob = await runRevisionAction(
+                const file = await runRevisionAction(
                     () => api.exportRevision(revision.id, format),
                     "Preparing download...",
                 );
-                if (!blob) return;
+                if (!file) return;
 
-                const url = URL.createObjectURL(blob);
+                const url = URL.createObjectURL(file.blob);
                 const link = document.createElement("a");
                 link.href = url;
-                link.download = `resume-revised.${format}`;
+                link.download = file.filename || `resume-revised.${format}`;
                 panel.append(link);
                 link.click();
                 link.remove();

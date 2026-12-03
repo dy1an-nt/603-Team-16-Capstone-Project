@@ -393,8 +393,10 @@ semantic model is not loaded for a match re-score. Nothing is saved on `502`.
 
 ### GET /revisions/{id}/export (FR-19)
 
-Downloads the revised resume. `fmt` is `txt` (default) or `docx`. Uses
-`revised_text`, or the original resume text if no decision was made yet.
+Downloads the revised resume. `fmt` is `txt` (default), `docx` or `pdf`. Uses
+`revised_text`, or the original resume text if no decision was made yet. The
+file is named after the uploaded resume with `-revised` added, so
+`Jane_Doe_Resume.pdf` downloads as `Jane_Doe_Resume-revised.<fmt>`.
 
 ```http
 GET /revisions/44/export?fmt=docx
@@ -404,13 +406,17 @@ GET /revisions/44/export?fmt=docx
 
 ```http
 Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document
-Content-Disposition: attachment; filename="resume-revised.docx"
+Content-Disposition: attachment; filename="Jane_Doe_Resume-revised.docx"
 ```
 
-For `txt`, `Content-Type: text/plain; charset=utf-8` and
-`filename="resume-revised.txt"`.
+For `txt`, `Content-Type: text/plain; charset=utf-8`. For `pdf`,
+`Content-Type: application/pdf`. A name with non-ASCII characters also gets a
+`filename*=UTF-8''...` parameter, and `filename` carries an ASCII fallback.
 
-Errors: `404`, `422` any other `fmt`.
+The PDF is the DOCX rendered by LibreOffice (`LIBREOFFICE_PATH`).
+
+Errors: `404`, `422` any other `fmt`, `503` for `pdf` when LibreOffice is
+missing or the conversion fails.
 
 ## Assumptions
 
