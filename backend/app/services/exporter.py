@@ -24,8 +24,6 @@ MAX_STEM_LENGTH = 100
 # PDF extraction can leave them in resume text.
 _XML_INVALID = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
 
-# A line that is only a known section name, as the parser recognizes it.
-_HEADINGS = {alias for aliases in parser.SECTION_ALIASES.values() for alias in aliases}
 # A bullet marker followed by the bullet's text.
 _BULLET = re.compile(r"^\s*[\u2022\u25aa\u25cf\u25e6\u2013*-]\s+(?P<text>\S.*)$")
 
@@ -95,7 +93,7 @@ def _docx(text: str) -> bytes:
         bullet = _BULLET.match(line)
         if bullet:
             document.add_paragraph(bullet["text"], style="List Bullet")
-        elif line.strip().rstrip(":").lower() in _HEADINGS:
+        elif parser.heading_section(line) is not None:
             paragraph = document.add_paragraph()
             paragraph.paragraph_format.space_before = Pt(10)
             run = paragraph.add_run(line)
