@@ -70,6 +70,13 @@ def test_docx_formats_name_headings_and_bullets():
     assert by_text["Python"].style.name == "Normal"
 
 
+def test_docx_bolds_qualified_headings():
+    document = Document(io.BytesIO(exporter.build("Jane Doe\nRelevant Skills\nPython", "docx")))
+
+    assert document.paragraphs[1].runs[0].bold
+    assert document.paragraphs[1].runs[0].font.size.pt == 12
+
+
 def test_docx_leaves_lookalike_lines_plain():
     # A heading word that starts a longer line, and dashes that are not bullets.
     text = "Jane Doe\nExperience at Acme\n-5% costs\n- \n2023 - Present"
