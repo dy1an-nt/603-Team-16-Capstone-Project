@@ -7,19 +7,25 @@
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-  <header class="site-header">
-    <p class="eyebrow member-only">YOUR NEXT OPPORTUNITY STARTS HERE</p>
-    <h1>Resume Reviewer</h1>
-    <p class="member-only">See what an ATS can read before you apply.</p>
-    <p id="api-status" class="muted member-only">Checking API...</p>
+  <header class="app-header">
+    <a class="brand" href="#/">Resume Reviewer</a>
+    <!-- router.js marks the current page's link. Body class is-guest picks which set shows. -->
+    <nav class="site-nav" aria-label="Main">
+      <a class="guest-only" href="#/">Home</a>
+      <a class="guest-only" href="#/account">Log in</a>
+      <a class="member-only" href="#/upload"><span class="step-num" aria-hidden="true">1</span>Upload</a>
+      <a class="member-only" href="#/analyze"><span class="step-num" aria-hidden="true">2</span>Job match</a>
+      <a class="member-only" href="#/results"><span class="step-num" aria-hidden="true">3</span>Results</a>
+      <a class="member-only" href="#/account">Account</a>
+    </nav>
   </header>
 
   <main>
-    <!-- Shown only when logged out. renderAccount() in app.js toggles it. -->
-    <section id="landing" aria-labelledby="landing-title" hidden>
-      <h2 id="landing-title">Check your resume before a hiring system does.</h2>
+    <!-- Each data-page section is one page. router.js shows one at a time. -->
+    <section id="landing" data-page="home" aria-labelledby="landing-title" hidden>
+      <h2 id="landing-title" tabindex="-1">Check your resume before a hiring system does.</h2>
       <p class="landing-lede">Upload a PDF or Word (.docx) resume. See the text an applicant tracking system pulls out of it, a score for its format, and how well it fits a job you paste in.</p>
-      <button type="button" id="get-started">Get started</button>
+      <a class="button" id="get-started" href="#/account">Get started</a>
       <p class="landing-privacy muted">Scoring runs on our server. Your resume goes to an AI service only when you ask for rewrites, and then only its summary, experience, and projects. Delete your account and everything in it at any time.</p>
 
       <figure class="specimen">
@@ -46,8 +52,9 @@
       </div>
     </section>
 
-    <section class="card" id="account">
-      <h2>Account</h2>
+    <section data-page="account" aria-labelledby="account-title" hidden>
+    <div class="card" id="account">
+      <h2 id="account-title" tabindex="-1">Account</h2>
       <p class="muted">Log in to upload and save your resume, or register to get started.</p>
       <form id="auth-form">
         <p>
@@ -71,12 +78,13 @@
         <button type="button" class="danger" id="delete-account-btn">Delete account</button>
       </div>
       <p id="account-status" class="muted" role="status"></p>
+    </div>
     </section>
 
-    <div id="workspace" hidden>
-    <section class="card" id="upload">
+    <section data-page="upload" aria-labelledby="upload-title" hidden>
+    <div class="card" id="upload">
       <p class="eyebrow">STEP 1</p>
-      <h2>Upload your resume</h2>
+      <h2 id="upload-title" tabindex="-1">Upload your resume</h2>
       <p class="muted" id="upload-help">Choose a PDF or DOCX. The server checks the file type and size before parsing.</p>
       <form id="upload-form">
         <label for="resume-file">Resume file</label>
@@ -84,7 +92,7 @@
         <button id="upload-btn" type="submit">Upload and view sections</button>
       </form>
       <p id="upload-status" role="status" aria-live="polite">Log in to upload a resume.</p>
-    </section>
+    </div>
 
     <section class="card" id="parsed-resume" hidden aria-labelledby="parsed-title">
       <p class="eyebrow">PARSED RESUME</p>
@@ -92,11 +100,16 @@
       <p id="resume-filename" class="muted"></p>
       <p>Review the extracted text below. Missing or garbled text may need changes in your original document.</p>
       <div id="parsed-sections"></div>
+      <a class="button" href="#/analyze">Next: match a job</a>
+    </section>
     </section>
 
-    <section class="card">
-      <h2>2. Job description</h2>
+    <section data-page="analyze" aria-labelledby="analyze-title" hidden>
+    <div class="card">
+      <p class="eyebrow">STEP 2</p>
+      <h2 id="analyze-title" tabindex="-1">Match a job description</h2>
       <p class="muted" id="analysis-help">Upload a resume first to enable analysis.</p>
+      <p id="analysis-upload-link"><a href="#/upload">Go to Upload</a></p>
       <label for="job-text">Job posting</label>
       <textarea disabled id="job-text" rows="8" placeholder="Paste the job description"></textarea>
       <!-- NFR-13: privacy notice shown before analysis. Analysis sends only the job
@@ -104,22 +117,30 @@
       <p id="analysis-privacy-notice" class="muted">
         If you add a job description, it is sent to a third-party AI service. Your resume stays on our server.
       </p>
-    </section>
-
-    <button id="analyze-btn" type="button" disabled aria-describedby="analysis-help">Analyze</button>
-
-    <section class="card" id="results" hidden>
-      <h2>Results</h2>
-      <div id="results-body"></div>
-    </section>
+      <button id="analyze-btn" type="button" disabled aria-describedby="analysis-help">Analyze</button>
     </div>
+    </section>
+
+    <section data-page="results" aria-labelledby="results-title" hidden>
+    <div class="card">
+      <p class="eyebrow">STEP 3</p>
+      <h2 id="results-title" tabindex="-1">Results</h2>
+      <div id="results" hidden>
+        <div id="results-body"></div>
+      </div>
+      <!-- Hidden by CSS while #results is shown. -->
+      <p id="results-empty" class="muted">No results yet. <a href="#/analyze">Analyze your resume</a> to see your scores.</p>
+    </div>
+    </section>
   </main>
 
   <footer class="site-footer">
     <a href="privacy.html">Privacy Policy</a>
+    <span id="api-status" class="muted member-only">Checking API...</span>
   </footer>
 
   <script src="js/api.js"></script>
+  <script src="js/router.js"></script>
   <script src="js/app.js"></script>
   <script src="js/results.js"></script>
 </body>
