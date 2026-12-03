@@ -291,6 +291,8 @@ function createRevisionPanel(analysisId) {
         let focusTarget;
         revision.suggestions.forEach((suggestion, index) => {
             const card = revisionElement("article", "", "suggestion-card");
+            if (suggestion.accepted === true) card.classList.add("suggestion-accepted");
+            if (suggestion.accepted === false) card.classList.add("suggestion-rejected");
             card.append(revisionElement("h4", suggestion.section, "suggestion-section"));
 
             if (suggestion.flagged) {
@@ -306,13 +308,17 @@ function createRevisionPanel(analysisId) {
             }
 
             const comparison = revisionElement("dl", "", "suggestion-comparison");
-            comparison.append(
-                revisionElement("dt", "Original"),
-                revisionElement("dd", suggestion.original, "section-text"),
-                revisionElement("dt", "Revised"),
-                revisionElement("dd", suggestion.revised, "section-text"),
-            );
-            card.append(comparison, revisionElement("p", `Reason: ${suggestion.reason}`));
+            for (const [label, text, className] of [
+                ["Original", suggestion.original, "comparison-original"],
+                ["Revised", suggestion.revised, "comparison-revised"],
+            ]) {
+                const side = revisionElement("div", "", className);
+                const body = document.createElement("dd");
+                body.append(resumeTextElement(text));
+                side.append(revisionElement("dt", label), body);
+                comparison.append(side);
+            }
+            card.append(comparison, revisionElement("p", `Reason: ${suggestion.reason}`, "suggestion-reason"));
 
             if (suggestion.keywords_added.length > 0) {
                 const keywords = revisionElement("div", "", "suggestion-keywords");

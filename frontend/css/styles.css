@@ -85,8 +85,13 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .error-message { color: #a12323; }
 .success-message { color: #16633d; }
 .parsed-section { padding: 18px 0; border-top: 1px solid var(--border); }
+.parsed-section h3 { margin: 0 0 8px; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .parsed-section p { margin: 0; overflow-wrap: anywhere; }
-.section-text { white-space: pre-wrap; }
+/* Resume text in serif, like the landing specimen, so it reads apart from the tool. */
+.resume-text { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-size: 1.05rem; line-height: 1.55; overflow-wrap: anywhere; }
+.resume-text p { margin: 0; white-space: pre-wrap; min-height: 1em; }
+.resume-text ul { margin: 2px 0 6px; padding-left: 1.2em; }
+.resume-text li { margin: 0 0 2px; }
 :focus-visible { outline: 3px solid #4383ed; outline-offset: 3px; }
 #parsed-title:focus { outline: none; }
 #analyze-btn { margin-bottom: 20px; }
@@ -167,8 +172,26 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 }
 
 .revision-warning ul { margin: 4px 0 0; padding-left: 20px; }
-.suggestion-comparison dt { font-weight: 600; }
-.suggestion-comparison dd { margin: 0 0 8px; }
+.suggestion-card.suggestion-accepted { border-left: 4px solid #16633d; }
+.suggestion-card.suggestion-rejected { background: var(--bg); }
+.suggestion-card.suggestion-rejected .suggestion-comparison { opacity: .65; }
+.suggestion-card.suggestion-rejected .comparison-original { background: var(--surface); }
+
+.suggestion-comparison {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  margin: 12px 0;
+}
+.suggestion-comparison > div { border-radius: 8px; padding: 10px 12px; }
+.comparison-original { background: var(--bg); }
+.comparison-revised { background: #e8f5ec; }
+.suggestion-comparison dt { font-size: .8rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.suggestion-comparison dd { margin: 0; }
+.suggestion-reason { color: var(--muted); margin: 0 0 12px; }
+@media (max-width: 640px) {
+  .suggestion-comparison { grid-template-columns: 1fr; }
+}
 
 .revision-actions, .suggestion-keywords {
   display: flex;
