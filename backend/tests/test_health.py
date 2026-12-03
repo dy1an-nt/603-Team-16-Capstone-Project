@@ -25,6 +25,26 @@ def test_frontend_served_at_root():
     assert "<title>Resume Reviewer</title>" in resp.text
 
 
+def test_frontend_files_revalidate_every_load():
+    for path in ["/", "/js/app.js", "/css/styles.css"]:
+        resp = client.get(path)
+        assert resp.status_code == 200
+        assert resp.headers["cache-control"] == "no-cache"
+
+
+def test_unchanged_frontend_file_returns_304_with_cache_control():
+    etag = client.get("/js/app.js").headers["etag"]
+    resp = client.get("/js/app.js", headers={"If-None-Match": etag})
+    assert resp.status_code == 304
+    assert resp.content == b""
+    assert resp.headers["cache-control"] == "no-cache"
+
+
+def test_missing_frontend_file_is_still_404():
+    resp = client.get("/js/does-not-exist.js")
+    assert resp.status_code == 404
+
+
 def test_api_routes_win_over_static_mount():
     # A protected API route must still answer as the API, not as a missing file.
     resp = client.get("/resumes")

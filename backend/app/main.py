@@ -41,10 +41,20 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+class FrontendFiles(StaticFiles):
+    # Without Cache-Control, browsers cache these files for a guessed time, so
+    # after a deploy a returning visitor can get new HTML with old JS and CSS.
+    # no-cache revalidates each load, and an unchanged file returns a bodyless 304.
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 # One service hosts the API and the static frontend (report section 11).
 # Mounted last so the API routes above match first.
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
-api.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
+api.mount("/", FrontendFiles(directory=FRONTEND_DIR, html=True), name="frontend")
 
 
 # Outer middleware ensures CORS headers on unhandled 500 responses.
