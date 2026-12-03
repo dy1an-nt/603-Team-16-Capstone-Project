@@ -172,6 +172,7 @@ function updateAnalysisControls() {
         document.getElementById("results").hidden = true;
     }
 
+    document.getElementById("analysis-upload-link").hidden = hasResume;
     jobInput.disabled = !hasResume;
     analyzeButton.disabled = !hasResume || analyzing || revising;
     analyzeButton.textContent = analyzing ? "Analyzing..." : "Analyze";
@@ -207,6 +208,7 @@ document.getElementById("analyze-btn").addEventListener("click", () => {
     }
 
     runAnalysis(resumeId, getJobDescription());
+    goTo("results");
 });
 
 function revisionElement(tag, text, className) {

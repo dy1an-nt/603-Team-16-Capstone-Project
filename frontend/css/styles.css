@@ -94,12 +94,34 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .resume-text li { margin: 0 0 2px; }
 :focus-visible { outline: 3px solid #4383ed; outline-offset: 3px; }
 #parsed-title:focus { outline: none; }
-#analyze-btn { margin-bottom: 20px; }
+#analyze-btn { margin-top: 4px; }
+
+/* Top navigation and pages. router.js sets aria-current on the current link. */
+.app-header {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 20px 16px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.brand { font-size: 1.1rem; font-weight: 750; letter-spacing: -.01em; color: var(--text); text-decoration: none; }
+.site-nav { display: flex; flex-wrap: wrap; gap: 4px; }
+.site-nav a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-weight: 600; text-decoration: none; }
+.site-nav a:hover { color: var(--text); background: #e2e8f0; }
+.site-nav a[aria-current="page"] { color: #1c4c9e; background: #e8effb; }
+.step-num { display: inline-grid; place-items: center; width: 1.4em; height: 1.4em; border-radius: 50%; border: 1.5px solid currentColor; font-size: .75rem; }
+[data-page] h2:focus { outline: none; }
+a.button { display: inline-block; background: var(--accent); color: #fff; border-radius: var(--radius); padding: 10px 20px; font-weight: 600; text-decoration: none; }
+a.button:hover { filter: brightness(.93); }
+#parsed-resume .button { margin-top: 18px; }
+#results:not([hidden]) + #results-empty { display: none; }
+.site-footer #api-status { margin-left: 12px; }
 
 /* Landing (logged out). Serif marks resume text, sans marks the tool. */
-.is-guest .member-only { display: none; }
-.is-guest .site-header { padding-bottom: 0; }
-.is-guest .site-header h1 { font-size: 1.1rem; letter-spacing: -.01em; }
+.is-guest .member-only, body:not(.is-guest) .guest-only { display: none; }
 #landing { padding: 20px 0 0; }
 #landing-title { font-size: clamp(2.1rem, 7vw, 3.3rem); line-height: 1.05; letter-spacing: -.045em; max-width: 16ch; margin: 0 0 20px; }
 .landing-lede { font-size: 1.15rem; max-width: 56ch; margin: 0 0 24px; }
@@ -142,6 +164,7 @@ button:disabled { cursor: not-allowed; opacity: .6; }
   .card { padding: 20px; }
   #auth-form { grid-template-columns: 1fr; }
   #upload-btn { width: 100%; }
+  .site-nav a { padding: 6px 8px; gap: 4px; }
   input[type="file"] { padding: 12px; }
 }
 
