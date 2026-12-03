@@ -3,13 +3,13 @@
 from typing import Annotated, Any
 
 import psycopg
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from app.db import get_db
 from app.repositories import AnalysisRepository, ResumeRepository, RevisionRepository
 from app.schemas import ExportFormat, JobRequirements, RevisionOut, RevisionUpdate
 from app.security import CurrentUser, get_current_user
-from app.services import match_scorer, reviser, semantic_scorer
+from app.services import exporter, match_scorer, reviser, semantic_scorer
 
 # Every route here needs a logged-in user (NFR-8).
 router = APIRouter(
@@ -64,6 +64,24 @@ def update_revision(
 
 
 @router.get("/{revision_id}/export")
-def export_revision(revision_id: int, fmt: ExportFormat = "txt"):
-    # TODO(Week 7): return TXT or DOCX
-    raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, "export not implemented")
+def export_revision(revision_id: int, user: CurrentUser, conn: Db, fmt: ExportFormat = "txt"):
+    revision = RevisionRepository(conn).get(user["id"], revision_id)
+    if revision is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Revision not found.")
+
+    text = revision["revised_text"]
+    if text is None:
+        # No decision saved yet, so the download is the original resume.
+        analysis = AnalysisRepository(conn).get(user["id"], revision["analysis_id"])
+        resume = (
+            ResumeRepository(conn).get(user["id"], analysis["resume_id"]) if analysis else None
+        )
+        if resume is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Revision not found.")
+        text = resume["raw_text"]
+
+    return Response(
+        content=exporter.build(text, fmt),
+        media_type=exporter.MEDIA_TYPES[fmt],
+        headers={"Content-Disposition": f'attachment; filename="{exporter.filename(fmt)}"'},
+    )
