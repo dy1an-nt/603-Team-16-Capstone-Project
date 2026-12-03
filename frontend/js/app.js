@@ -114,6 +114,35 @@ function updateUploadControls() {
   }
 }
 
+// A line starting with one of these markers is shown as a list item.
+const BULLET_LINE = /^\s*[\u2022\u25aa\u25cf\u25e6\u2013*-]\s+(\S.*)$/;
+
+// Shows resume text with its line breaks, and bullet lines as a real list.
+// textContent only: resume text is user data, never HTML.
+function resumeTextElement(text) {
+  const container = document.createElement("div");
+  container.className = "resume-text";
+  let list = null;
+  for (const line of text.split("\n")) {
+    const bullet = line.match(BULLET_LINE);
+    if (bullet) {
+      if (!list) {
+        list = document.createElement("ul");
+        container.append(list);
+      }
+      const item = document.createElement("li");
+      item.textContent = bullet[1];
+      list.append(item);
+      continue;
+    }
+    list = null;
+    const paragraph = document.createElement("p");
+    paragraph.textContent = line;
+    container.append(paragraph);
+  }
+  return container;
+}
+
 function renderSections(resume) {
   const labels = {
     contact: "Contact", summary: "Summary", education: "Education",
@@ -126,10 +155,15 @@ function renderSections(resume) {
     section.className = "parsed-section";
     const heading = document.createElement("h3");
     heading.textContent = label;
-    const text = document.createElement("p");
     const content = resume.sections?.[key];
-    text.textContent = typeof content === "string" && content.trim() ? content : "No text detected for this section.";
-    text.className = typeof content === "string" && content.trim() ? "section-text" : "muted";
+    let text;
+    if (typeof content === "string" && content.trim()) {
+      text = resumeTextElement(content);
+    } else {
+      text = document.createElement("p");
+      text.textContent = "No text detected for this section.";
+      text.className = "muted";
+    }
     section.append(heading, text);
     parsedSections.append(section);
   }
