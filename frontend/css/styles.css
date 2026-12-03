@@ -174,7 +174,7 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .revision-warning ul { margin: 4px 0 0; padding-left: 20px; }
 .suggestion-card.suggestion-accepted { border-left: 4px solid #16633d; }
 .suggestion-card.suggestion-rejected { background: var(--bg); }
-.suggestion-card.suggestion-rejected .suggestion-comparison { opacity: .65; }
+.suggestion-card.suggestion-rejected .suggestion-comparison { color: var(--muted); }
 .suggestion-card.suggestion-rejected .comparison-original { background: var(--surface); }
 
 .suggestion-comparison {

@@ -114,7 +114,7 @@ function updateUploadControls() {
   }
 }
 
-// Bullet markers the parser and DOCX export treat as bullets.
+// A line starting with one of these markers is shown as a list item.
 const BULLET_LINE = /^\s*[\u2022\u25aa\u25cf\u25e6\u2013*-]\s+(\S.*)$/;
 
 // Shows resume text with its line breaks, and bullet lines as a real list.
