@@ -229,7 +229,7 @@ def test_docx_without_page_count_skips_page_rule():
 
 
 def test_docx_column_setting_is_detected_without_libreoffice(monkeypatch):
-    monkeypatch.setattr(parser, "_convert_docx_to_pdf", lambda _: None)
+    monkeypatch.setattr(parser, "convert_docx_to_pdf", lambda _: None)
 
     document = Document()
     document.add_paragraph("Jane Doe")
@@ -249,7 +249,7 @@ def test_docx_column_setting_is_detected_without_libreoffice(monkeypatch):
 
 
 def test_docx_header_footer_comes_from_docx_parts_not_rendered_pdf(monkeypatch):
-    monkeypatch.setattr(parser, "_convert_docx_to_pdf", lambda _: b"pdf")
+    monkeypatch.setattr(parser, "convert_docx_to_pdf", lambda _: b"pdf")
     monkeypatch.setattr(
         parser,
         "_inspect_pdf_layout",
@@ -268,7 +268,7 @@ def test_docx_header_footer_comes_from_docx_parts_not_rendered_pdf(monkeypatch):
 
 
 def test_docx_upload_survives_bad_column_setting(monkeypatch):
-    monkeypatch.setattr(parser, "_convert_docx_to_pdf", lambda _: None)
+    monkeypatch.setattr(parser, "convert_docx_to_pdf", lambda _: None)
 
     document = Document()
     document.add_paragraph("Jane Doe")

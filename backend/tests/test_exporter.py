@@ -93,11 +93,69 @@ def test_docx_accepts_empty_text():
 
 def test_unknown_format_is_rejected():
     with pytest.raises(ValueError):
-        exporter.build(RESUME, "pdf")
+        exporter.build(RESUME, "rtf")
 
 
-def test_filename_and_media_types():
-    assert exporter.filename("txt") == "resume-revised.txt"
-    assert exporter.filename("docx") == "resume-revised.docx"
+def test_media_types():
     assert exporter.MEDIA_TYPES["txt"] == "text/plain; charset=utf-8"
     assert exporter.MEDIA_TYPES["docx"].endswith("wordprocessingml.document")
+    assert exporter.MEDIA_TYPES["pdf"] == "application/pdf"
+
+
+@pytest.mark.parametrize(
+    ("original", "fmt", "expected"),
+    [
+        ("Jane_Doe_IT_Resume.pdf", "pdf", "Jane_Doe_IT_Resume-revised.pdf"),
+        ("Jane Doe Resume.docx", "txt", "Jane Doe Resume-revised.txt"),
+        ("jane.doe.v2.pdf", "docx", "jane.doe.v2-revised.docx"),
+        ("C:\\Users\\jane\\resume.pdf", "pdf", "resume-revised.pdf"),
+        ('bad"name;\x00.pdf', "txt", "bad name-revised.txt"),
+        ("", "pdf", "resume-revised.pdf"),
+        (None, "txt", "resume-revised.txt"),
+        ("...pdf", "txt", "resume-revised.txt"),
+    ],
+)
+def test_filename_keeps_uploaded_name(original, fmt, expected):
+    assert exporter.filename(original, fmt) == expected
+
+
+def test_filename_caps_long_names():
+    name = exporter.filename("a" * 300 + ".pdf", "pdf")
+
+    assert name == "a" * exporter.MAX_STEM_LENGTH + "-revised.pdf"
+
+
+def test_content_disposition_ascii_name():
+    assert exporter.content_disposition("Jane-revised.pdf") == (
+        'attachment; filename="Jane-revised.pdf"'
+    )
+
+
+def test_content_disposition_keeps_non_ascii_name():
+    header = exporter.content_disposition("José Núñez-revised.pdf")
+
+    assert header == (
+        'attachment; filename="Jos_ N__ez-revised.pdf"; '
+        "filename*=UTF-8''Jos%C3%A9%20N%C3%BA%C3%B1ez-revised.pdf"
+    )
+    header.encode("latin-1")  # Starlette sends headers as latin-1.
+
+
+def test_pdf_is_the_docx_converted_by_libreoffice(monkeypatch):
+    seen = []
+
+    def convert(data):
+        seen.append(data)
+        return b"%PDF-1.7 fake"
+
+    monkeypatch.setattr(exporter.parser, "convert_docx_to_pdf", convert)
+
+    assert exporter.build(RESUME, "pdf") == b"%PDF-1.7 fake"
+    assert paragraphs(seen[0]) == RESUME.split("\n")
+
+
+def test_pdf_unavailable_without_libreoffice(monkeypatch):
+    monkeypatch.setattr(exporter.parser, "convert_docx_to_pdf", lambda data: None)
+
+    with pytest.raises(exporter.ExportUnavailable):
+        exporter.build(RESUME, "pdf")

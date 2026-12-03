@@ -57,6 +57,7 @@ package.json         npm scripts (no npm packages)
 - Node.js 18+ (for the `npm run` shortcuts below; no npm packages are installed)
 - PostgreSQL 16 installed locally ([download](https://www.postgresql.org/download/); macOS: `brew install postgresql@16`)
 - A Groq API key from https://console.groq.com
+- LibreOffice, for PDF download and DOCX page counts (macOS: `brew install --cask libreoffice`). The app runs without it, but **Download .pdf** returns an error. If `soffice` is not on your `PATH`, set `LIBREOFFICE_PATH` in `.env`.
 
 ### 2. Environment
 

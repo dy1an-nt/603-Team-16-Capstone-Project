@@ -17,7 +17,7 @@ from app.config import get_settings
 from app.db import get_db
 from app.main import api, app
 from app.repositories import ResumeRepository
-from app.services import llm, semantic_scorer
+from app.services import exporter, llm, semantic_scorer
 
 TEST_DB = os.environ.get("TEST_DATABASE_URL")
 SCHEMA = Path(__file__).resolve().parents[2] / "db" / "schema.sql"
@@ -660,9 +660,39 @@ def test_export_rejects_unknown_format(client):
     headers = login(client)
     revision = create_revision(client, headers, user["id"])
 
-    response = client.get(f"/revisions/{revision['id']}/export?fmt=pdf", headers=headers)
+    response = client.get(f"/revisions/{revision['id']}/export?fmt=rtf", headers=headers)
 
     assert response.status_code == 422
+
+
+def test_export_pdf_named_after_uploaded_resume(client, monkeypatch):
+    monkeypatch.setattr(exporter.parser, "convert_docx_to_pdf", lambda data: b"%PDF-1.7 fake")
+    user = register(client)
+    headers = login(client)
+    revision = create_revision(client, headers, user["id"])
+
+    response = client.get(f"/revisions/{revision['id']}/export?fmt=pdf", headers=headers)
+
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "application/pdf"
+    # create_resume uploads "resume.pdf".
+    assert (
+        response.headers["content-disposition"]
+        == 'attachment; filename="resume-revised.pdf"'
+    )
+    assert response.content == b"%PDF-1.7 fake"
+
+
+def test_export_pdf_returns_503_without_libreoffice(client, monkeypatch):
+    monkeypatch.setattr(exporter.parser, "convert_docx_to_pdf", lambda data: None)
+    user = register(client)
+    headers = login(client)
+    revision = create_revision(client, headers, user["id"])
+
+    response = client.get(f"/revisions/{revision['id']}/export?fmt=pdf", headers=headers)
+
+    assert response.status_code == 503
+    assert "docx" in response.json()["detail"]
 
 
 def test_export_hides_missing_and_another_users_revision(client):

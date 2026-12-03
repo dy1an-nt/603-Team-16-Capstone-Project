@@ -760,7 +760,7 @@ def test_extract_document_detects_docx_structure(monkeypatch):
     # Keep this test independent of a local LibreOffice installation.
     monkeypatch.setattr(
         parser,
-        "_convert_docx_to_pdf",
+        "convert_docx_to_pdf",
         lambda _: b"mock-pdf",
     )
     monkeypatch.setattr(
@@ -808,7 +808,7 @@ def test_extract_document_detects_header_image(monkeypatch):
 
     monkeypatch.setattr(
         parser,
-        "_convert_docx_to_pdf",
+        "convert_docx_to_pdf",
         lambda _: b"mock-pdf",
     )
     monkeypatch.setattr(

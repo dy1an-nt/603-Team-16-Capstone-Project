@@ -215,9 +215,10 @@ non-obvious pitfall, add one line here in the same pull request.
 - MiniLM reads at most 256 tokens and drops the rest without an error.
   `semantic_scorer` embeds text in `CHUNK_WORDS` chunks so a long resume is
   read in full.
-- DOCX page count and rendered layout come from LibreOffice (`soffice`).
-  It is best effort: if it is missing or fails, the upload still succeeds
-  and `page_count` is `None`. Each run needs its own `-env:UserInstallation`
+- DOCX page count, rendered layout and the PDF export come from LibreOffice
+  (`soffice`, through `parser.convert_docx_to_pdf`). It is best effort: if it
+  is missing or fails, the upload still succeeds with `page_count` `None`,
+  and a PDF export returns `503`. The Procfile deploy does not install it. Each run needs its own `-env:UserInstallation`
   profile, or concurrent conversions fail silently.
 - psycopg's `conn.transaction()` commits on exit when it is the first
   statement on a connection, which breaks the one-transaction-per-request

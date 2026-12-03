@@ -11,12 +11,29 @@ function errorMessage(body, status) {
   return detail || `Request failed: ${status}`;
 }
 
+// The file name from a Content-Disposition header. filename* (RFC 6266)
+// carries non-ASCII names, and filename is the plain fallback.
+function downloadName(header) {
+  if (!header) return null;
+  const encoded = header.match(/filename\*=UTF-8''([^;]+)/i);
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded[1]);
+    } catch {
+      // Fall through to the plain name.
+    }
+  }
+  return header.match(/filename="([^"]+)"/i)?.[1] || null;
+}
+
 async function apiRequest(path, options = {}, responseType = "json") {
   const token = sessionStorage.getItem(TOKEN_KEY);
   const headers = { ...options.headers };
   if (token) headers.Authorization = `Bearer ${token}`;
   const resp = await fetch(`${API_BASE}${path}`, { ...options, headers });
-  if (resp.ok && responseType === "blob") return resp.blob();
+  if (resp.ok && responseType === "blob") {
+    return { blob: await resp.blob(), filename: downloadName(resp.headers.get("content-disposition")) };
+  }
   // 204 has no body even when the server labels it JSON.
   const body = resp.status !== 204 && resp.headers.get("content-type")?.includes("application/json")
     ? await resp.json()
