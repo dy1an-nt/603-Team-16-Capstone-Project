@@ -69,19 +69,30 @@ def export_revision(revision_id: int, user: CurrentUser, conn: Db, fmt: ExportFo
     if revision is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Revision not found.")
 
+    analysis = AnalysisRepository(conn).get(user["id"], revision["analysis_id"])
+    resume = ResumeRepository(conn).get(user["id"], analysis["resume_id"]) if analysis else None
+    if resume is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Revision not found.")
+
+    # No decision saved yet, so the download is the original resume.
     text = revision["revised_text"]
     if text is None:
-        # No decision saved yet, so the download is the original resume.
-        analysis = AnalysisRepository(conn).get(user["id"], revision["analysis_id"])
-        resume = (
-            ResumeRepository(conn).get(user["id"], analysis["resume_id"]) if analysis else None
-        )
-        if resume is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "Revision not found.")
         text = resume["raw_text"]
 
+    try:
+        content = exporter.build(text, fmt)
+    except exporter.ExportUnavailable as exc:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "PDF download is unavailable right now. Download .docx instead.",
+        ) from exc
+
     return Response(
-        content=exporter.build(text, fmt),
+        content=content,
         media_type=exporter.MEDIA_TYPES[fmt],
-        headers={"Content-Disposition": f'attachment; filename="{exporter.filename(fmt)}"'},
+        headers={
+            "Content-Disposition": exporter.content_disposition(
+                exporter.filename(resume["filename"], fmt)
+            )
+        },
     )

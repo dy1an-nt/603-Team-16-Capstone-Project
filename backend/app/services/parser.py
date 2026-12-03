@@ -349,11 +349,12 @@ def has_unusual_symbols(text: str) -> bool:
     return False
 
 
-def _convert_docx_to_pdf(data: bytes) -> bytes | None:
+def convert_docx_to_pdf(data: bytes) -> bytes | None:
     """Convert DOCX bytes to PDF using LibreOffice.
 
-    Returns None when LibreOffice is missing, times out, or fails, so the
-    upload still succeeds with the checks python-docx can do on its own.
+    Returns None when LibreOffice is missing, times out, or fails. Uploads
+    then fall back to the checks python-docx can do on its own, and the PDF
+    export returns an error.
     """
 
     with tempfile.TemporaryDirectory() as temp_dir:
@@ -382,14 +383,14 @@ def _convert_docx_to_pdf(data: bytes) -> bytes | None:
                 check=False,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
-            logger.warning("DOCX layout check skipped: %s", type(exc).__name__)
+            logger.warning("LibreOffice conversion failed: %s", type(exc).__name__)
             return None
 
         pdf_path = temp_path / "resume.pdf"
 
         if result.returncode != 0 or not pdf_path.exists():
             logger.warning(
-                "DOCX layout check skipped: LibreOffice exited with %s",
+                "LibreOffice conversion failed: exited with %s",
                 result.returncode,
             )
             return None
@@ -506,7 +507,7 @@ def extract_document(data: bytes, filename: str) -> tuple[str, dict]:
     if extension == "docx":
         # Page count and rendered layout need LibreOffice. Run it only after
         # the text is known to be usable.
-        layout_pdf = _convert_docx_to_pdf(data)
+        layout_pdf = convert_docx_to_pdf(data)
         layout = _safe_pdf_layout(layout_pdf) if layout_pdf else {}
 
         metadata["page_count"] = layout.get("page_count")

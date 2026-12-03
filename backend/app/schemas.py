@@ -156,4 +156,4 @@ class RevisionOut(BaseModel):
     created_at: datetime
 
 
-ExportFormat = Literal["txt", "docx"]
+ExportFormat = Literal["txt", "docx", "pdf"]
