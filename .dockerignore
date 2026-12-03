@@ -1,0 +1,23 @@
+# The Dockerfile copies only backend/requirements.txt, backend/app and
+# frontend. This list keeps secrets and large local folders out of the build
+# context even if a later COPY is broader.
+.env
+.env.*
+!.env.example
+.venv/
+**/.venv/
+venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.git/
+.github/
+.claude/
+node_modules/
+.cache/
+.neon
+backend/tests/
+docs/
+uploads/
+.DS_Store
