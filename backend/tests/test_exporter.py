@@ -45,6 +45,48 @@ def test_docx_does_not_carry_template_metadata():
     assert properties.created.year >= 2026
 
 
+def test_docx_formats_name_headings_and_bullets():
+    text = (
+        "Jane Doe\n"
+        "Experience\n"
+        "Engineer at Acme\n"
+        "\u2022 Built REST APIs\n"
+        "- Wrote tests\n"
+        "Skills:\n"
+        "Python"
+    )
+    document = Document(io.BytesIO(exporter.build(text, "docx")))
+    by_text = {p.text: p for p in document.paragraphs}
+
+    assert [p.text for p in document.paragraphs] == [
+        "Jane Doe", "Experience", "Engineer at Acme", "Built REST APIs", "Wrote tests",
+        "Skills:", "Python",
+    ]
+    assert by_text["Jane Doe"].runs[0].bold
+    assert by_text["Experience"].runs[0].bold
+    assert by_text["Skills:"].runs[0].bold
+    assert by_text["Built REST APIs"].style.name == "List Bullet"
+    assert by_text["Wrote tests"].style.name == "List Bullet"
+    assert by_text["Python"].style.name == "Normal"
+
+
+def test_docx_leaves_lookalike_lines_plain():
+    # A heading word that starts a longer line, and dashes that are not bullets.
+    text = "Jane Doe\nExperience at Acme\n-5% costs\n- \n2023 - Present"
+    document = Document(io.BytesIO(exporter.build(text, "docx")))
+
+    for paragraph in document.paragraphs[1:]:
+        assert paragraph.style.name == "Normal"
+        assert not any(run.bold for run in paragraph.runs)
+    assert [p.text for p in document.paragraphs] == text.split("\n")
+
+
+def test_docx_heading_on_first_line_is_not_treated_as_name():
+    document = Document(io.BytesIO(exporter.build("Summary\nBuilds APIs.", "docx")))
+
+    assert document.paragraphs[0].runs[0].font.size.pt == 12
+
+
 def test_docx_accepts_empty_text():
     assert paragraphs(exporter.build("", "docx")) == [""]
 
