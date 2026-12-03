@@ -2,13 +2,15 @@
 
 import subprocess
 from io import BytesIO
+from pathlib import Path
 from types import SimpleNamespace
 
 from docx import Document
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 
-from app.services import ats_scorer, parser
+from app.schemas import SuggestionDraft
+from app.services import ats_scorer, parser, reviser
 
 PAGE_WIDTH = 612
 PAGE_HEIGHT = 792
@@ -279,3 +281,153 @@ def test_docx_upload_survives_bad_column_setting(monkeypatch):
     text, _ = parser.extract_document(buffer.getvalue(), "resume.docx")
 
     assert "Jane Doe" in text
+
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+# Wide enough that the next line's first word would not have fit after it.
+FULL_LINE = (
+    "\x7f Deployed a full-stack travel-planning application for a team of four engineers"
+    " and moved its stack to AWS"
+)
+
+
+def pdf_text(items: list[tuple[float, float, str]]) -> tuple[str, dict]:
+    return parser.extract_document(make_pdf([items]), "resume.pdf")
+
+
+def test_cid_127_bullets_and_wrapped_lines_are_cleaned():
+    text, metadata = parser.extract_document(
+        (FIXTURES / "resume_cid_bullets.pdf").read_bytes(), "resume.pdf"
+    )
+
+    assert "(cid:" not in text
+    assert metadata["has_unusual_symbols"] is False
+    assert (
+        "• Deployed a full-stack travel-planning application for a team of four"
+        " engineers and moved its stack to AWS EC2 using Docker, cutting release time"
+        " from two days to three hours."
+    ) in text.splitlines()
+    # A full bullet line followed by a job line stays two lines.
+    assert "Sample Corp | Software Intern 2021 - 2022" in text.splitlines()
+
+    sections = parser.split_sections(text)
+    assert sections["experience"].startswith("Example Labs | Software Engineer 2023 - Present")
+    assert sections["skills"] == "Python, SQL, Docker, AWS, React"
+
+
+def test_wrapped_bullet_can_be_rewritten_whole():
+    text, _ = parser.extract_document(
+        (FIXTURES / "resume_cid_bullets.pdf").read_bytes(), "resume.pdf"
+    )
+    original = "Deployed a full-stack travel-planning application for a team of four engineers"
+    original += " and moved its stack to AWS EC2 using Docker, cutting release time"
+    original += " from two days to three hours."
+    draft = SuggestionDraft(
+        section="experience",
+        original=original,
+        revised="Shipped a travel-planning app to AWS EC2 with Docker, cutting release time"
+        " from two days to three hours.",
+        reason="Shorter.",
+    )
+
+    kept = reviser.prepare([draft], text, parser.split_sections(text), [])
+
+    assert [s.original for s in kept] == [original]
+
+
+def test_unknown_cid_token_is_an_unusual_symbol():
+    text, metadata = pdf_text([(72, 700, "Experience"), (72, 686, "\x01 Built APIs in Python")])
+
+    assert "(cid:1) Built APIs in Python" in text
+    assert metadata["has_unusual_symbols"] is True
+    _, issues = ats_scorer.score(parser.split_sections(text), metadata)
+    assert "unusual_symbols" in {issue.rule for issue in issues}
+
+
+def test_has_unusual_symbols_flags_cid_tokens():
+    assert parser.has_unusual_symbols("Built APIs (cid:3) in Python") is True
+    assert parser.has_unusual_symbols("• Built APIs in Python") is False
+
+
+def test_job_line_after_full_line_is_not_joined():
+    text, _ = pdf_text([(72, 700, FULL_LINE), (72, 686, "Sample Corp | Software Intern")])
+
+    assert text.splitlines()[1] == "Sample Corp | Software Intern"
+
+
+def test_heading_after_full_line_is_not_joined():
+    text, _ = pdf_text([(72, 700, FULL_LINE), (72, 686, "Skills")])
+
+    assert text.splitlines()[1] == "Skills"
+
+
+def test_line_after_full_stop_is_not_joined():
+    text, _ = pdf_text([(72, 700, FULL_LINE + "."), (82, 686, "EC2 using Docker")])
+
+    assert text.splitlines()[1] == "EC2 using Docker"
+
+
+def test_line_after_short_line_is_not_joined():
+    text, _ = pdf_text(
+        [
+            (72, 714, FULL_LINE),
+            (72, 700, "\x7f Built APIs"),
+            (82, 686, "Python and SQL"),
+        ]
+    )
+
+    assert text.splitlines()[1:] == ["• Built APIs", "Python and SQL"]
+
+
+def test_line_left_of_the_bullet_text_is_not_joined():
+    text, _ = pdf_text([(82, 700, FULL_LINE), (72, 686, "Remote team lead")])
+
+    assert text.splitlines()[1] == "Remote team lead"
+
+
+def test_line_after_a_blank_gap_is_not_joined():
+    text, _ = pdf_text([(72, 700, FULL_LINE), (82, 660, "EC2 using Docker")])
+
+    assert text.splitlines()[1] == "EC2 using Docker"
+
+
+def test_line_after_right_aligned_date_is_not_joined():
+    text, _ = pdf_text(
+        [
+            (72, 714, FULL_LINE),
+            (72, 700, "Example Labs"),
+            (435, 700, "Remote, United States"),
+            (72, 686, "Software Engineer"),
+        ]
+    )
+
+    assert text.splitlines()[-1] == "Software Engineer"
+
+
+def test_longest_line_on_a_short_page_is_not_wrapped():
+    text, _ = pdf_text(
+        [
+            (72, 700, "AWS Certified Solutions Architect Associate"),
+            (72, 686, "Google Data Analytics Certificate"),
+        ]
+    )
+
+    assert text.splitlines() == [
+        "AWS Certified Solutions Architect Associate",
+        "Google Data Analytics Certificate",
+    ]
+
+
+def test_bullet_with_unknown_cid_glyph_is_not_joined():
+    text, _ = pdf_text([(72, 700, FULL_LINE), (72, 686, "\x01 Wrote integration tests")])
+
+    assert text.splitlines()[1] == "(cid:1) Wrote integration tests"
+
+
+def test_word_split_at_its_hyphen_rejoins_without_a_space():
+    text, _ = pdf_text(
+        [(72, 700, FULL_LINE + " full-"), (82, 686, "stack services in Python")]
+    )
+
+    assert text.endswith("AWS full-stack services in Python")
