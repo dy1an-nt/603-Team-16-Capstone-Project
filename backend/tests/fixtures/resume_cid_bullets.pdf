@@ -1,0 +1,45 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Length 1076 >>
+stream
+BT /F1 10 Tf 72.0 750.0 Td (Alex Example) Tj ET
+BT /F1 10 Tf 72.0 736.0 Td (alex@example.com | 555-010-0100) Tj ET
+BT /F1 10 Tf 72.0 710.0 Td (Summary) Tj ET
+BT /F1 10 Tf 72.0 696.0 Td (Backend developer who builds web services and data pipelines for small product teams.) Tj ET
+BT /F1 10 Tf 72.0 670.0 Td (Experience) Tj ET
+BT /F1 10 Tf 72.0 656.0 Td (Example Labs | Software Engineer 2023 - Present) Tj ET
+BT /F1 10 Tf 72.0 642.0 Td ( Deployed a full-stack travel-planning application for a team of four engineers and moved its stack to AWS) Tj ET
+BT /F1 10 Tf 82.0 628.0 Td (EC2 using Docker, cutting release time from two days to three hours.) Tj ET
+BT /F1 10 Tf 72.0 614.0 Td ( Wrote integration tests for the booking service and the payment webhooks in Python across three regions) Tj ET
+BT /F1 10 Tf 72.0 600.0 Td (Sample Corp | Software Intern 2021 - 2022) Tj ET
+BT /F1 10 Tf 72.0 586.0 Td ( Built internal dashboards in React for the support team.) Tj ET
+BT /F1 10 Tf 72.0 560.0 Td (Skills) Tj ET
+BT /F1 10 Tf 72.0 546.0 Td (Python, SQL, Docker, AWS, React) Tj ET
+
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000185 00000 n 
+0000001313 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1439
+%%EOF

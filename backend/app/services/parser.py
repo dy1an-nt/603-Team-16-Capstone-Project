@@ -57,6 +57,19 @@ MIN_COLUMN_LINES = 5
 
 LIBREOFFICE_TIMEOUT_SECONDS = 30
 
+# pdfplumber writes "(cid:N)" for a glyph its font gives no Unicode for. Some
+# resume generators draw bullets as code 127 in plain Helvetica. Any other
+# code stays as is and counts as an unusual symbol.
+CID_TOKEN = re.compile(r"\(cid:\d+\)")
+CID_REPLACEMENTS = {"(cid:127)": "\u2022"}
+
+# Characters that start a bullet line, so the line begins a new item.
+BULLET_STARTS = "\u2022\u25aa\u25e6\u25cf\u2023\u2219\u00b7-*\u2013"
+
+# A job or school line, e.g. "Company | Title" or "2023 - Present". Never
+# joined to the line above.
+ENTRY_LINE = re.compile(r"\||\b(?:19|20)\d{2}\s*[-\u2013\u2014]")
+
 
 def _empty_metadata() -> dict:
     return {
@@ -228,8 +241,92 @@ def _inspect_pdf_layout(pdf_bytes: bytes) -> dict:
     return metadata
 
 
+def _map_cids(text: str) -> str:
+    return CID_TOKEN.sub(lambda m: CID_REPLACEMENTS.get(m.group(0), m.group(0)), text)
+
+
+def _is_heading(text: str) -> bool:
+    stripped = text.strip().rstrip(":").strip()
+    if stripped.isupper():
+        return True
+    return any(
+        stripped.lower() in aliases for aliases in SECTION_ALIASES.values()
+    )
+
+
+def _has_gap(line: dict) -> bool:
+    """True when a line has a gap wide enough to be a column gutter or tab stop."""
+
+    chars = sorted(line["chars"], key=lambda c: c["x0"])
+    return any(
+        b["x0"] - a["x1"] >= MIN_GUTTER_WIDTH for a, b in zip(chars, chars[1:], strict=False)
+    )
+
+
+def _continues(prev: dict, line: dict, text: str, joined: str, item_x0: float,
+               right_edge: float) -> bool:
+    """True when `line` is the wrapped rest of the item that ends with `prev`.
+
+    The previous line must have run out of room: the first word of this line
+    would not have fit after it. Bullets (also unmapped CID glyphs), headings,
+    job lines, lines left of the item's start, and lines after a blank gap or
+    a full stop start a new item.
+    """
+
+    if not text or not joined or joined[-1] in ".!?:":
+        return False
+    if text[0] in BULLET_STARTS or CID_TOKEN.match(text):
+        return False
+    if _is_heading(text) or ENTRY_LINE.search(text):
+        return False
+    if line["x0"] < item_x0 - 1 or _has_gap(prev):
+        return False
+
+    line_height = prev["bottom"] - prev["top"]
+    if line["top"] - prev["bottom"] > line_height:
+        return False
+
+    char_width = (line["x1"] - line["x0"]) / len(text)
+    first_word = text.split()[0]
+    return prev["x1"] + char_width * (len(first_word) + 1) > right_edge
+
+
+def _page_text(page) -> str:
+    """A page's text with known CID glyphs mapped and wrapped lines rejoined."""
+
+    lines = page.extract_text_lines()
+    if not lines:
+        return ""
+
+    # Assume even side margins. The longest line cannot set the edge, or it
+    # would always look wrapped.
+    right_edge = page.width - min(line["x0"] for line in lines)
+    out: list[str] = []
+    item_x0 = 0.0
+    prev = None
+
+    for line in lines:
+        text = _map_cids(line["text"]).strip()
+
+        if prev is not None and _continues(prev, line, text, out[-1], item_x0, right_edge):
+            # A word split at its hyphen ("full-" / "stack") rejoins without a space.
+            joiner = "" if re.search(r"[^\W\d_]-$", out[-1]) else " "
+            out[-1] += joiner + text
+        else:
+            out.append(text)
+            item_x0 = line["x0"]
+
+        prev = line
+
+    return "\n".join(out)
+
+
 def has_unusual_symbols(text: str) -> bool:
     """Detect characters that commonly indicate extraction problems."""
+
+    # A glyph pdfplumber could not map, which an ATS reads as garbage too.
+    if CID_TOKEN.search(text):
+        return True
 
     for char in text:
         codepoint = ord(char)
@@ -367,10 +464,7 @@ def extract_document(data: bytes, filename: str) -> tuple[str, dict]:
                 raise ValueError("Invalid PDF file.")
 
             with pdfplumber.open(io.BytesIO(data)) as pdf:
-                text = "\n".join(
-                    page.extract_text() or ""
-                    for page in pdf.pages
-                )
+                text = "\n".join(_page_text(page) for page in pdf.pages)
                 page_count = len(pdf.pages)
 
             metadata = _empty_metadata()
