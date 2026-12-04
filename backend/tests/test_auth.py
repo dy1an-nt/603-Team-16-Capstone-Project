@@ -236,7 +236,62 @@ def test_each_token_acts_only_on_its_own_account(client):
     assert count("users") == 1
 
 
-def test_authenticated_stub_still_reports_not_implemented(client):
+# ---------- Resume history (FR-20, NFR-9, NFR-14) ----------
+def test_list_resumes_is_own_and_newest_first(client):
+    ann_id = register(client).json()["id"]
+    bob_id = register(client, BOB).json()["id"]
+    with psycopg.connect(TEST_DB, row_factory=dict_row) as conn:
+        older = ResumeRepository(conn).create(ann_id, "old.pdf", "text", {})
+        newer = ResumeRepository(conn).create(ann_id, "new.docx", "text", {})
+        ResumeRepository(conn).create(bob_id, "bob.pdf", "text", {})
+
+    resp = client.get("/resumes", headers=login(client))
+    assert resp.status_code == 200
+    body = resp.json()
+    assert [r["id"] for r in body] == [newer, older]
+    assert set(body[0]) == {"id", "filename", "created_at"}
+
+
+def test_list_resumes_is_empty_for_a_new_user(client):
     register(client)
     resp = client.get("/resumes", headers=login(client))
-    assert resp.status_code == 501
+    assert resp.status_code == 200
+    assert resp.json() == []
+
+
+def test_list_resumes_requires_authentication(client):
+    assert client.get("/resumes").status_code == 401
+
+
+def test_delete_resume_removes_it_and_its_analyses_only(client):
+    ann_id = register(client).json()["id"]
+    bob_id = register(client, BOB).json()["id"]
+    seed_everything(ann_id)
+    seed_everything(bob_id)
+    headers = login(client)
+    resume_id = client.get("/resumes", headers=headers).json()[0]["id"]
+
+    resp = client.delete(f"/resumes/{resume_id}", headers=headers)
+    assert resp.status_code == 204
+    assert "content-type" not in resp.headers
+
+    for table in TABLES:
+        assert count(table) == (2 if table == "users" else 1), table
+    assert client.get(f"/resumes/{resume_id}", headers=headers).status_code == 404
+    assert client.get("/resumes", headers=headers).json() == []
+
+
+def test_delete_resume_hides_another_users_resume(client):
+    register(client)
+    bob_id = register(client, BOB).json()["id"]
+    seed_everything(bob_id)
+    bob_resume = client.get("/resumes", headers=login(client, BOB)).json()[0]["id"]
+
+    resp = client.delete(f"/resumes/{bob_resume}", headers=login(client))
+    assert resp.status_code == 404
+    assert count("resumes") == 1
+
+
+def test_delete_missing_resume_is_404(client):
+    register(client)
+    assert client.delete("/resumes/999", headers=login(client)).status_code == 404

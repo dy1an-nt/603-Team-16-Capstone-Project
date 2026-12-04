@@ -102,7 +102,8 @@ function updateUploadControls() {
   uploadButton.disabled = uploading || !loggedIn;
   uploadButton.textContent = uploading ? "Uploading and parsing..." : "Upload and view sections";
   uploadForm.setAttribute("aria-busy", String(uploading));
-  if (!uploading) {
+  // A resume on screen keeps its message, even when a dropped upload finishes behind it.
+  if (!uploading && !Number.isInteger(window.currentResumeId)) {
     uploadStatus.textContent = loggedIn ? "Choose a resume to get started." : "Log in to upload a resume.";
     uploadStatus.className = "muted";
   }
@@ -163,6 +164,16 @@ function renderSections(resume) {
   }
   parsedResume.hidden = false;
   document.getElementById("parsed-title").focus();
+}
+
+// Makes a saved resume the current one, the same as a fresh upload (FR-20).
+function showSavedResume(resume) {
+  clearParsedResume();
+  updateUploadControls();
+  window.currentResumeId = resume.id;
+  renderSections(resume);
+  uploadStatus.textContent = "Saved resume opened. Review the parsed sections below, then match a job.";
+  uploadStatus.className = "success-message";
 }
 
 function uploadError(error) {

@@ -81,6 +81,9 @@ const api = {
     form.append("file", file);
     return apiRequest("/resumes", { method: "POST", body: form });
   },
+  listResumes: () => apiRequest("/resumes"),
+  getResume: (id) => apiRequest(`/resumes/${id}`),
+  deleteResume: (id) => apiRequest(`/resumes/${id}`, { method: "DELETE" }),
   //send saved resume id and optional job description for analysis. Callers pass trimmed text.
   createAnalysis: (resumeId, jobDescription) => {
     const body = {resume_id: resumeId};

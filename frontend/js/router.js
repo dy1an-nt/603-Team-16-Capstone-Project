@@ -6,6 +6,7 @@ const ROUTES = {
   upload: { label: "Upload", membersOnly: true },
   analyze: { label: "Job match", membersOnly: true },
   results: { label: "Results", membersOnly: true },
+  history: { label: "History", membersOnly: true },
 };
 
 let shownRoute = null;

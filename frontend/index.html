@@ -16,6 +16,7 @@
       <a class="member-only" href="#/upload"><span class="step-num" aria-hidden="true">1</span>Upload</a>
       <a class="member-only" href="#/analyze"><span class="step-num" aria-hidden="true">2</span>Job match</a>
       <a class="member-only" href="#/results"><span class="step-num" aria-hidden="true">3</span>Results</a>
+      <a class="member-only" href="#/history">History</a>
       <a class="member-only" href="#/account">Account</a>
     </nav>
   </header>
@@ -132,6 +133,16 @@
       <p id="results-empty" class="muted">No results yet. <a href="#/analyze">Analyze your resume</a> to see your scores.</p>
     </div>
     </section>
+
+    <section data-page="history" aria-labelledby="history-title" hidden>
+    <div class="card">
+      <h2 id="history-title" tabindex="-1">Saved resumes</h2>
+      <p class="muted">Open a resume you uploaded before to review its sections and match it to a job. Deleting a resume also deletes its analyses and rewrites.</p>
+      <p id="history-status" class="muted" role="status" aria-live="polite"></p>
+      <ul id="history-list" class="history-list"></ul>
+      <p id="history-empty" class="muted" hidden>No saved resumes yet. <a href="#/upload">Upload a resume</a> to get started.</p>
+    </div>
+    </section>
   </main>
 
   <footer class="site-footer">
@@ -143,6 +154,7 @@
   <script src="js/router.js"></script>
   <script src="js/app.js"></script>
   <script src="js/results.js"></script>
+  <script src="js/history.js"></script>
 </body>
 
 </html>
