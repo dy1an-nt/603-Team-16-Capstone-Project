@@ -286,8 +286,8 @@ def test_grounding_flags_invented_content():
     out = grounding.flag(suggestion, RESUME, ["Kubernetes", "Python"])
 
     assert out.flagged
-    assert "new number: 40%" in out.flag_reasons
-    assert "new skill: Kubernetes" in out.flag_reasons
+    assert "Adds a number not in your resume: 40%." in out.flag_reasons
+    assert "Adds a skill not in your resume: Kubernetes." in out.flag_reasons
 
 
 def test_grounding_passes_faithful_rewrite():
@@ -324,7 +324,7 @@ def test_grounding_flags_new_name_at_bullet_start():
     )
     out = grounding.flag(suggestion, RESUME, ["Python"])
 
-    assert "new name: Kubernetes" in out.flag_reasons
+    assert "Adds a name not in your resume: Kubernetes." in out.flag_reasons
 
 
 def test_grounding_skips_action_verb_at_bullet_start():
@@ -377,8 +377,8 @@ def test_grounding_flags_name_that_is_only_lowercase_in_resume():
     )
     out = grounding.flag(suggestion, resume, [])
 
-    assert "new name: React" in out.flag_reasons
-    assert "new name: Teams" in out.flag_reasons
+    assert "Adds a name not in your resume: React." in out.flag_reasons
+    assert "Adds a name not in your resume: Teams." in out.flag_reasons
 
 
 def test_grounding_skips_common_word_starting_a_later_sentence():
@@ -412,15 +412,15 @@ def test_grounding_still_flags_new_names_mid_sentence_and_after_a_period():
         _rewrite("- Built REST APIs at Google. Kubernetes ran them in Python"), RESUME, []
     )
 
-    assert "new name: Google" in out.flag_reasons
-    assert "new name: Kubernetes" in out.flag_reasons
+    assert "Adds a name not in your resume: Google." in out.flag_reasons
+    assert "Adds a name not in your resume: Kubernetes." in out.flag_reasons
 
 
 def test_grounding_word_forms_do_not_hide_a_different_name():
     # "JSON" is not "JS" plus one of the allowed endings.
     out = grounding.flag(_rewrite("- Built REST APIs in Python returning JSON"), RESUME, [])
 
-    assert "new name: JSON" in out.flag_reasons
+    assert "Adds a name not in your resume: JSON." in out.flag_reasons
 
 
 def test_grounding_flags_number_found_only_inside_a_longer_resume_number():
@@ -433,9 +433,9 @@ def test_grounding_flags_number_found_only_inside_a_longer_resume_number():
     )
     out = grounding.flag(suggestion, resume, [])
 
-    assert "new number: 20%" in out.flag_reasons
-    assert "new number: 3" in out.flag_reasons
-    assert "new number: 2023" not in out.flag_reasons
+    assert "Adds a number not in your resume: 20%." in out.flag_reasons
+    assert "Adds a number not in your resume: 3." in out.flag_reasons
+    assert "Adds a number not in your resume: 2023." not in out.flag_reasons
 
 
 def test_grounding_reads_comma_grouped_number_as_one_number():
@@ -449,7 +449,7 @@ def test_grounding_reads_comma_grouped_number_as_one_number():
     )
     out = grounding.flag(suggestion, resume, [])
 
-    assert out.flag_reasons == ["new number: 2,500,000"]
+    assert out.flag_reasons == ["Adds a number not in your resume: 2,500,000."]
 
 
 def test_grounding_flags_name_found_only_inside_a_longer_resume_word():
@@ -462,7 +462,7 @@ def test_grounding_flags_name_found_only_inside_a_longer_resume_word():
     )
     out = grounding.flag(suggestion, resume, [])
 
-    assert out.flag_reasons == ["new name: Java"]
+    assert out.flag_reasons == ["Adds a name not in your resume: Java."]
 
 
 def test_grounding_matches_skills_on_whole_words():
@@ -475,8 +475,8 @@ def test_grounding_matches_skills_on_whole_words():
     )
     out = grounding.flag(suggestion, resume, ["SQL", "Go"])
 
-    assert "new skill: SQL" in out.flag_reasons
-    assert "new skill: Go" not in out.flag_reasons
+    assert "Adds a skill not in your resume: SQL." in out.flag_reasons
+    assert "Adds a skill not in your resume: Go." not in out.flag_reasons
 
 
 def test_grounding_matches_lowercase_plural_of_a_skill():
@@ -486,8 +486,8 @@ def test_grounding_matches_lowercase_plural_of_a_skill():
         ["microservice", "regex"],
     )
 
-    assert "new skill: microservice" in out.flag_reasons
-    assert "new skill: regex" in out.flag_reasons
+    assert "Adds a skill not in your resume: microservice." in out.flag_reasons
+    assert "Adds a skill not in your resume: regex." in out.flag_reasons
 
 
 def test_grounding_plural_in_resume_covers_singular_skill():
@@ -510,7 +510,7 @@ def test_grounding_plural_rule_skips_short_skills_and_goes():
         ["Go", "C"],
     )
 
-    assert not any(r.startswith("new skill") for r in out.flag_reasons)
+    assert not any(r.startswith("Adds a skill") for r in out.flag_reasons)
 
 
 def test_grounding_matches_ize_form_of_a_skill():
@@ -518,7 +518,7 @@ def test_grounding_matches_ize_form_of_a_skill():
         _rewrite("- Built REST APIs in Python, dockerized for deploys"), RESUME, ["docker"]
     )
 
-    assert out.flag_reasons == ["new skill: docker"]
+    assert out.flag_reasons == ["Adds a skill not in your resume: docker."]
 
 
 def test_grounding_ize_form_in_resume_covers_the_skill():
@@ -549,7 +549,7 @@ def test_grounding_reports_a_new_skill_once_whatever_its_case():
         _rewrite("- Built REST APIs in Python on Kubernetes"), RESUME, ["kubernetes"]
     )
 
-    assert out.flag_reasons == ["new skill: kubernetes"]
+    assert out.flag_reasons == ["Adds a skill not in your resume: kubernetes."]
 
 
 def test_grounding_does_not_repeat_a_multi_word_skill_as_names():
@@ -557,7 +557,7 @@ def test_grounding_does_not_repeat_a_multi_word_skill_as_names():
         _rewrite("- Built REST APIs in Python on Google Cloud"), RESUME, ["Google Cloud"]
     )
 
-    assert out.flag_reasons == ["new skill: Google Cloud"]
+    assert out.flag_reasons == ["Adds a skill not in your resume: Google Cloud."]
 
 
 def test_grounding_still_flags_a_skill_word_used_on_its_own():
@@ -565,7 +565,10 @@ def test_grounding_still_flags_a_skill_word_used_on_its_own():
         _rewrite("- Built REST APIs at Google in Python on Google Cloud"), RESUME, ["Google Cloud"]
     )
 
-    assert out.flag_reasons == ["new skill: Google Cloud", "new name: Google"]
+    assert out.flag_reasons == [
+        "Adds a skill not in your resume: Google Cloud.",
+        "Adds a name not in your resume: Google.",
+    ]
 
 
 def test_grounding_added_ending_needs_matching_case():
@@ -578,7 +581,8 @@ def test_grounding_added_ending_needs_matching_case():
         reason="test",
     )
 
-    assert "new name: Go" in grounding.flag(suggestion, resume, []).flag_reasons
+    out = grounding.flag(suggestion, resume, [])
+    assert "Adds a name not in your resume: Go." in out.flag_reasons
 
 
 def test_grounding_matches_name_with_leading_period():
@@ -606,7 +610,7 @@ def test_grounding_matches_lowercase_plural_of_a_title_case_skill():
         _rewrite("- Built REST APIs in Python as microservices"), RESUME, ["Microservice"]
     )
 
-    assert out.flag_reasons == ["new skill: Microservice"]
+    assert out.flag_reasons == ["Adds a skill not in your resume: Microservice."]
 
 
 def test_grounding_verb_skills_need_a_capital():
@@ -618,13 +622,13 @@ def test_grounding_verb_skills_need_a_capital():
     assert not out.flagged
 
     out = grounding.flag(_rewrite("- Built REST APIs in Python and React"), RESUME, ["React"])
-    assert out.flag_reasons == ["new skill: React"]
+    assert out.flag_reasons == ["Adds a skill not in your resume: React."]
 
 
 def test_grounding_number_word_inside_a_name_is_not_a_number():
     out = grounding.flag(_rewrite("- Built REST APIs in Python and Three.js"), RESUME, [])
 
-    assert out.flag_reasons == ["new name: Three.js"]
+    assert out.flag_reasons == ["Adds a name not in your resume: Three.js."]
 
 
 def test_grounding_magnitude_suffix_ignores_case():
@@ -648,7 +652,9 @@ def test_grounding_checks_spelled_out_numbers():
         reason="test",
     )
 
-    assert grounding.flag(suggestion, resume, []).flag_reasons == ["new number: five"]
+    assert grounding.flag(suggestion, resume, []).flag_reasons == [
+        "Adds a number not in your resume: five.",
+    ]
 
 
 def test_grounding_checks_number_magnitude_suffix():
@@ -660,19 +666,27 @@ def test_grounding_checks_number_magnitude_suffix():
         reason="test",
     )
 
-    assert grounding.flag(suggestion, resume, []).flag_reasons == ["new number: 1.5B"]
+    assert grounding.flag(suggestion, resume, []).flag_reasons == [
+        "Adds a number not in your resume: 1.5B.",
+    ]
 
 
 def test_grounding_flags_names_ending_in_symbols():
     out = grounding.flag(_rewrite("- Built REST APIs in Python, C++ and C#"), RESUME, [])
 
-    assert out.flag_reasons == ["new name: C#", "new name: C++"]
+    assert out.flag_reasons == [
+        "Adds a name not in your resume: C#.",
+        "Adds a name not in your resume: C++.",
+    ]
 
 
 def test_grounding_flags_names_with_a_lowercase_first_letter():
     out = grounding.flag(_rewrite("- Built REST APIs in Python for iOS and eBay"), RESUME, [])
 
-    assert out.flag_reasons == ["new name: eBay", "new name: iOS"]
+    assert out.flag_reasons == [
+        "Adds a name not in your resume: eBay.",
+        "Adds a name not in your resume: iOS.",
+    ]
 
 
 def test_grounding_flags_names_with_accented_letters():
@@ -680,13 +694,16 @@ def test_grounding_flags_names_with_accented_letters():
         _rewrite("- Built REST APIs in Python at Nestl\u00e9 in Z\u00fcrich"), RESUME, []
     )
 
-    assert out.flag_reasons == ["new name: Nestl\u00e9", "new name: Z\u00fcrich"]
+    assert out.flag_reasons == [
+        "Adds a name not in your resume: Nestl\u00e9.",
+        "Adds a name not in your resume: Z\u00fcrich.",
+    ]
 
 
 def test_grounding_reports_leading_period_in_new_name():
     out = grounding.flag(_rewrite("- Built REST APIs in Python on .NET"), RESUME, [])
 
-    assert out.flag_reasons == ["new name: .NET"]
+    assert out.flag_reasons == ["Adds a name not in your resume: .NET."]
 
 
 def test_grounding_dedups_and_trims_the_skills_list():
@@ -696,7 +713,7 @@ def test_grounding_dedups_and_trims_the_skills_list():
         ["Kubernetes", "kubernetes", " Kubernetes ", ""],
     )
 
-    assert out.flag_reasons == ["new skill: Kubernetes"]
+    assert out.flag_reasons == ["Adds a skill not in your resume: Kubernetes."]
 
 
 def test_grounding_lowercase_verb_skill_after_in_or_using_is_the_skill():
@@ -706,7 +723,10 @@ def test_grounding_lowercase_verb_skill_after_in_or_using_is_the_skill():
         ["Go", "React"],
     )
 
-    assert out.flag_reasons == ["new skill: Go", "new skill: React"]
+    assert out.flag_reasons == [
+        "Adds a skill not in your resume: Go.",
+        "Adds a skill not in your resume: React.",
+    ]
 
 
 def test_grounding_common_word_skills_need_a_capital():
@@ -731,10 +751,10 @@ def test_grounding_non_count_hyphen_compounds_are_not_numbers():
     assert not out.flagged
 
     out = grounding.flag(_rewrite("- Built REST APIs in Python with 2-Factor auth"), RESUME, [])
-    assert not any(r.startswith("new number") for r in out.flag_reasons)
+    assert not any(r.startswith("Adds a number") for r in out.flag_reasons)
 
     out = grounding.flag(_rewrite("- Built REST APIs in Python for a five-person team"), RESUME, [])
-    assert out.flag_reasons == ["new number: five"]
+    assert out.flag_reasons == ["Adds a number not in your resume: five."]
 
 
 def test_grounding_units_are_not_names():
@@ -745,18 +765,19 @@ def test_grounding_units_are_not_names():
 
 def test_grounding_flags_single_letter_language_names():
     out = grounding.flag(_rewrite("- Built REST APIs in Python and C"), RESUME, [])
-    assert out.flag_reasons == ["new name: C"]
+    assert out.flag_reasons == ["Adds a name not in your resume: C."]
 
+    # "A/B tests" is a new claim, but "A" and "B" are not reported as names.
     out = grounding.flag(_rewrite("- Built REST APIs in Python for R&D and A/B tests"), RESUME, [])
-    assert not out.flagged
+    assert out.flag_reasons == ["Adds a skill not in your resume: A/B tests."]
 
 
 def test_grounding_reports_digit_inside_a_name_once():
     out = grounding.flag(_rewrite("- Built REST APIs in Python on S3"), RESUME, [])
-    assert out.flag_reasons == ["new name: S3"]
+    assert out.flag_reasons == ["Adds a name not in your resume: S3."]
 
     out = grounding.flag(_rewrite("- Built REST APIs in Python with low p99 latency"), RESUME, [])
-    assert out.flag_reasons == ["new number: 99"]
+    assert out.flag_reasons == ["Adds a number not in your resume: 99."]
 
 
 def test_grounding_skips_past_tense_sentence_openers():
@@ -770,7 +791,10 @@ def test_grounding_flags_names_ending_in_ed_at_sentence_start():
         _rewrite("- Alfred and I built REST APIs in Python. Jared reviewed them"), RESUME, []
     )
 
-    assert out.flag_reasons == ["new name: Alfred", "new name: Jared"]
+    assert out.flag_reasons == [
+        "Adds a name not in your resume: Alfred.",
+        "Adds a name not in your resume: Jared.",
+    ]
 
 
 def test_grounding_empty_revision_is_not_flagged():
@@ -982,3 +1006,140 @@ def test_semantic_model_load_failure_returns_none(monkeypatch):
 
     monkeypatch.setattr(sentence_transformers, "SentenceTransformer", broken)
     assert semantic_scorer.load_model() is None
+
+
+AUDIT_RESUME = """Sam Lee
+sam@example.com
+
+Summary
+Computer science student focused on backend web development and data tooling
+
+Experience
+Software Intern at Acme
+- Built REST endpoints in Python and Flask for an internal inventory tool, and added unit tests
+
+Skills
+Python, JavaScript, SQL, PostgreSQL, Flask, Git, HTML, CSS
+"""
+AUDIT_SKILLS = ["REST APIs", "Python", "Flask", "PostgreSQL"]
+
+
+def _audit_rewrite(section: str, revised: str, keywords_added=()) -> SuggestionDraft:
+    return SuggestionDraft(
+        section=section, original="x", revised=revised, reason="test",
+        keywords_added=list(keywords_added),
+    )
+
+
+def test_grounding_accepts_close_variant_of_a_resume_term():
+    suggestion = _audit_rewrite(
+        "experience",
+        "- Developed REST APIs using Python and Flask for an internal inventory tool",
+        ["REST APIs"],
+    )
+
+    assert not grounding.flag(suggestion, AUDIT_RESUME, AUDIT_SKILLS).flagged
+
+
+def test_grounding_flags_lowercase_skill_claim():
+    suggestion = _audit_rewrite(
+        "summary",
+        "Computer science student specializing in backend development, "
+        "building REST APIs and data pipelines",
+    )
+
+    out = grounding.flag(suggestion, AUDIT_RESUME, AUDIT_SKILLS)
+
+    assert out.flag_reasons == ["Adds a skill not in your resume: data pipelines."]
+
+
+def test_grounding_still_flags_a_truly_new_skill():
+    suggestion = _audit_rewrite(
+        "experience", "- Built REST endpoints in Python and Flask, deployed on Kubernetes"
+    )
+
+    out = grounding.flag(suggestion, AUDIT_RESUME, [*AUDIT_SKILLS, "Kubernetes"])
+    assert out.flag_reasons == ["Adds a skill not in your resume: Kubernetes."]
+
+    # Not in the job's skills, it is still caught as a new name.
+    out = grounding.flag(suggestion, AUDIT_RESUME, AUDIT_SKILLS)
+    assert out.flag_reasons == ["Adds a name not in your resume: Kubernetes."]
+
+
+def test_grounding_variant_does_not_hide_a_different_term():
+    suggestion = _audit_rewrite("experience", "- Built GraphQL APIs and REST services in Python")
+
+    out = grounding.flag(suggestion, AUDIT_RESUME, ["GraphQL APIs"])
+
+    assert out.flag_reasons == ["Adds a skill not in your resume: GraphQL APIs."]
+
+
+def test_grounding_accepts_shared_abbreviations_and_test_wording():
+    suggestion = _audit_rewrite(
+        "experience", "- Built REST endpoints with Postgres and JS, with unit testing"
+    )
+
+    assert not grounding.flag(suggestion, AUDIT_RESUME, ["Postgres", "JS"]).flagged
+
+
+def test_grounding_checks_terms_the_llm_says_it_added():
+    suggestion = _audit_rewrite(
+        "experience",
+        "- Built REST endpoints in Python and Flask with observability",
+        ["observability", "Python", ""],
+    )
+
+    out = grounding.flag(suggestion, AUDIT_RESUME, AUDIT_SKILLS)
+
+    assert out.flag_reasons == ["Adds a skill not in your resume: observability."]
+
+
+def test_grounding_handles_empty_resume_and_odd_skill_text():
+    suggestion = _audit_rewrite(
+        "experience", "Built 3 tools in C++ (STL) for data pipelines", ["  ", "(", "C++ (STL)"]
+    )
+
+    out = grounding.flag(suggestion, "", ["", "C++ (STL)", "[", "*"])
+
+    assert out.flag_reasons == [
+        "Adds a number not in your resume: 3.",
+        "Adds a skill not in your resume: C++ (STL).",
+        "Adds a skill not in your resume: data pipelines.",
+    ]
+
+
+def test_grounding_does_not_repeat_a_claim_term_inside_a_flagged_skill():
+    suggestion = _audit_rewrite(
+        "experience", "- Built Data Pipelines and a data pipeline monitor in Python"
+    )
+
+    out = grounding.flag(suggestion, AUDIT_RESUME, ["Data Pipelines"])
+
+    assert out.flag_reasons == ["Adds a skill not in your resume: Data Pipelines."]
+
+
+def test_grounding_flags_claim_terms_written_another_way():
+    suggestion = _audit_rewrite(
+        "experience",
+        "- Built REST endpoints in Python with integration testing and real time alerts",
+    )
+
+    out = grounding.flag(suggestion, AUDIT_RESUME, AUDIT_SKILLS)
+
+    assert out.flag_reasons == [
+        "Adds a skill not in your resume: integration testing.",
+        "Adds a skill not in your resume: real time.",
+    ]
+
+
+def test_grounding_reports_each_overlapping_job_skill():
+    out = grounding.flag(
+        _audit_rewrite("experience", "- Built REST endpoints in Python on Google Cloud"),
+        AUDIT_RESUME,
+        ["Google", "Google Cloud"],
+    )
+
+    assert out.flag_reasons == [
+        "Adds a skill not in your resume: Google.",
+        "Adds a skill not in your resume: Google Cloud.",
+    ]

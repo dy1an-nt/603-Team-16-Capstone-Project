@@ -3,6 +3,7 @@
 import re
 
 from app.schemas import Suggestion, SuggestionDraft
+from app.services import match_scorer
 
 # "two-factor" and "3-tier" describe a kind of thing, not a count.
 NOT_A_COUNT = r"(?!-(?i:factor|way|tier|fold|dimensional|sided)\b)"
@@ -93,6 +94,30 @@ COMMON_FIRST_WORDS = frozenset("""
     saved scripted secured standardized structured tailored tracked translated
     triaged unified updated upgraded validated verified visualized
 """.split())
+# Words that name the same thing. A rewrite that says one where the resume
+# says another adds nothing new ("REST APIs" for "REST endpoints", "unit
+# testing" for "unit tests"). Abbreviations come from the match score's synonym
+# map, so "Postgres" is not new to a resume that says "PostgreSQL".
+SAME_TERMS = (
+    frozenset({"api", "endpoint"}),
+    frozenset({"test", "testing"}),
+    *(frozenset(pair) for pair in match_scorer.SYNONYMS.items()),
+)
+# Skill claims a rewrite can make in lowercase, which the name check cannot
+# see ("building data pipelines"). Each is checked like a job skill. Base forms
+# only: WORD_ENDINGS covers "pipelines" and "containerized".
+CLAIM_TERMS = (
+    "a/b test", "agile", "artificial intelligence", "big data", "ci/cd", "cloud",
+    "computer vision", "container", "continuous delivery", "continuous deployment",
+    "continuous integration", "data analysis", "data engineering", "data lake",
+    "data model", "data modeling", "data pipeline", "data visualization",
+    "data warehouse", "deep learning", "devops", "distributed system",
+    "end-to-end test", "etl", "event-driven", "infrastructure as code",
+    "integration test", "kanban", "load balancing", "machine learning",
+    "message queue", "microservice", "natural language processing",
+    "penetration test", "real-time", "scrum", "serverless", "test-driven development",
+    "unit test", "web scraping",
+)
 
 
 def _numbers(text: str) -> list[tuple[int, str, str]]:
@@ -143,6 +168,24 @@ def _skill_pattern(skill: str) -> re.Pattern[str]:
     return re.compile(rf"(?<![\w+#.]){body}(?![\w+#])")
 
 
+def _variants(term: str) -> set[str]:
+    """`term` with one SAME_TERMS word swapped for each of its equivalents, and
+    with hyphens and spaces swapped ("real time" for "real-time")."""
+    lower = term.lower()
+    found = {lower.replace("-", " "), lower.replace(" ", "-")} - {lower}
+    for group in SAME_TERMS:
+        for word in group:
+            # An "s" may follow, so "apis" gives "endpoints".
+            pattern = re.compile(rf"(?<![\w+#.]){re.escape(word)}(?=s?(?![\w+#]))")
+            if pattern.search(lower):
+                found |= {pattern.sub(other, lower) for other in group - {word}}
+    return found
+
+
+def _variant_in_resume(term: str, original_resume: str) -> bool:
+    return any(_skill_pattern(v).search(original_resume) for v in _variants(term))
+
+
 def _in_resume(
     noun: str,
     resume_words: set[str],
@@ -182,22 +225,45 @@ def flag(suggestion: SuggestionDraft, original_resume: str, skills: list[str]) -
     ]
 
     for n in _new_numbers(revised, original_resume, [m.span() for m in candidates]):
-        reasons.append(f"new number: {n}")
+        reasons.append(f"Adds a number not in your resume: {n}.")
 
-    # The job's required and preferred skills can overlap, so count each once.
-    unique_skills: dict[str, str] = {}
-    for skill in skills:
+    # The job's skills come first, then lowercase claims, then the terms the
+    # LLM says it added. Lists can overlap, so each term is counted once.
+    # A CLAIM_TERMS entry is a base form, so it is reported as the rewrite
+    # wrote it ("data pipelines").
+    unique_skills: dict[str, tuple[str, bool]] = {}
+    for skill, as_written in [
+        *((s, False) for s in skills),
+        *((s, True) for s in CLAIM_TERMS),
+        *((s, False) for s in suggestion.keywords_added),
+    ]:
         if skill.strip():
-            unique_skills.setdefault(skill.strip().lower(), skill.strip())
+            unique_skills.setdefault(skill.strip().lower(), (skill.strip(), as_written))
 
     # Where flagged skills sit in the rewrite, so their words ("Google" in
-    # "Google Cloud") are not reported again as new names.
+    # "Google Cloud") are not reported again as new names, and a CLAIM_TERMS
+    # entry inside one already flagged ("data pipeline" in "Data Pipelines")
+    # is not reported twice.
     skill_spans: list[tuple[int, int]] = []
-    for skill in unique_skills.values():
+    for skill, as_written in unique_skills.values():
         pattern = _skill_pattern(skill)
-        found = [m.span() for m in pattern.finditer(revised)]
-        if found and not pattern.search(original_resume):
-            reasons.append(f"new skill: {skill}")
+        # A variant in the rewrite is the same claim ("unit testing" for "unit test").
+        found = sorted(
+            m.span()
+            for p in [pattern, *map(_skill_pattern, _variants(skill))]
+            for m in p.finditer(revised)
+        )
+        overlaps = as_written and any(
+            a <= start < b for start, _ in found for a, b in skill_spans
+        )
+        if (
+            found
+            and not overlaps
+            and not pattern.search(original_resume)
+            and not _variant_in_resume(skill, original_resume)
+        ):
+            shown = revised[slice(*found[0])] if as_written else skill
+            reasons.append(f"Adds a skill not in your resume: {shown}.")
             skill_spans.extend(found)
 
     resume_words = {w.lstrip(".") for w in WORD_TOKEN.findall(original_resume)}
@@ -211,9 +277,11 @@ def flag(suggestion: SuggestionDraft, original_resume: str, skills: list[str]) -
         # A sentence's first word is capitalized by grammar, not because it is a name.
         if starts and noun.lower() in COMMON_FIRST_WORDS:
             continue
+        if _variant_in_resume(noun, original_resume):
+            continue
         if not any(start <= match.start() < end for start, end in skill_spans):
             new_names.add(noun)
-    reasons.extend(f"new name: {noun}" for noun in sorted(new_names))
+    reasons.extend(f"Adds a name not in your resume: {noun}." for noun in sorted(new_names))
 
     return Suggestion(
         **suggestion.model_dump(include=set(SuggestionDraft.model_fields)),
