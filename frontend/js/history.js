@@ -1,6 +1,5 @@
 // Saved resumes and their analyses: list, reopen, and delete (FR-20, UC-5, NFR-14).
-// Saved rewrites are not reopened yet. That needs the revision panel in
-// results.js to accept an existing revision from api.getRevision.
+// Reopening an analysis also reopens its newest saved rewrite and decisions.
 const historyPage = document.querySelector('[data-page="history"]');
 const historyList = document.getElementById("history-list");
 const historyEmpty = document.getElementById("history-empty");
@@ -117,9 +116,12 @@ async function openSavedAnalysis(summary, analysisSummary, row) {
   setRowBusy(row, true);
   setHistoryStatus(`Opening the analysis of ${summary.name}...`);
   try {
-    const [resume, analysis] = await Promise.all([
+    const revisionId = analysisSummary.latest_revision_id;
+    const [resume, analysis, revision] = await Promise.all([
       api.getResume(summary.id),
       api.getAnalysis(analysisSummary.id),
+      // The analysis still opens without its rewrite, so this one never rejects.
+      revisionId == null ? null : api.getRevision(revisionId).catch(() => undefined),
     ]);
     if (generation !== historyGeneration || !api.isLoggedIn()) return;
     setHistoryStatus("");
@@ -130,7 +132,12 @@ async function openSavedAnalysis(summary, analysisSummary, row) {
     updateAnalysisControls();
     showSavedResume(resume);
     updateAnalysisControls();
-    displayAnalysis(analysis);
+    displayAnalysis(analysis, {
+      revision,
+      revisionNote: revision === undefined
+        ? "Your saved rewrite suggestions could not be loaded. You can get new ones."
+        : "",
+    });
     goTo("results");
   } catch (error) {
     if (generation !== historyGeneration) return;

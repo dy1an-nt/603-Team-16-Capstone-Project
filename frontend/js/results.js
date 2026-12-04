@@ -15,7 +15,9 @@ function getJobDescription() {
 }
 
 //show scores/issues/suggested fixes in results section
-function displayAnalysis(analysis) {
+// `revision` is a saved revision to reopen in the panel. `revisionNote` explains
+// why one that should exist could not be loaded.
+function displayAnalysis(analysis, { revision = null, revisionNote = "" } = {}) {
     const resultsSection = document.getElementById("results");
     const resultsBody = document.getElementById("results-body");
 
@@ -94,9 +96,9 @@ function displayAnalysis(analysis) {
     }
     resultsBody.append(issuesSection);
 
-    resultsBody.append(createRevisionPanel(analysis.id, (revision) => {
-        updateMatchTile(matchTile, revision);
-    }));
+    resultsBody.append(createRevisionPanel(analysis.id, (updated) => {
+        updateMatchTile(matchTile, updated);
+    }, { saved: revision, note: revisionNote }));
     resultsSection.hidden = false;
 }
 
@@ -299,7 +301,8 @@ function statusLine(className) {
     return status;
 }
 
-function createRevisionPanel(analysisId, onRevision) {
+// `saved` reopens an existing revision, drawn as it looked after it was generated.
+function createRevisionPanel(analysisId, onRevision, { saved = null, note = "" } = {}) {
     const panel = revisionElement("section", "", "revision-panel");
     const heading = revisionElement("h3", "Rewrite suggestions");
     const disclosure = revisionElement("p",
@@ -570,6 +573,14 @@ function createRevisionPanel(analysisId, onRevision) {
         }
     });
 
-    panel.append(heading, disclosure, generate, generateStatus, review);
+    // A saved revision with no suggestions leaves nothing to review, so offer to generate again.
+    if (saved?.suggestions.length > 0) {
+        panel.append(heading, review);
+        renderRevision(saved);
+    } else {
+        panel.append(heading, disclosure, generate, generateStatus, review);
+        // Set after the panel is drawn, so the status line announces it.
+        if (note) setTimeout(() => { generateStatus.textContent = note; }, 50);
+    }
     return panel;
 }
