@@ -168,13 +168,56 @@ a.button:hover { filter: brightness(.93); }
   input[type="file"] { padding: 12px; }
 }
 
+/* Results summary. Score tiles, then keywords and ATS issues. */
+.score-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.score-tile { background: var(--bg); border-radius: var(--radius); padding: 16px; }
+.score-tile p { margin: 0; }
+.score-label { font-size: .8rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.score-value { line-height: 1.1; margin: 6px 0 !important; }
+.score-number { font-size: 2.6rem; font-weight: 750; letter-spacing: -.03em; }
+.score-max { color: var(--muted); font-weight: 600; margin-left: 2px; }
+.score-note { font-size: .9rem; color: var(--muted); }
+.score-tile-empty .score-note { margin-top: 6px; }
+.job-title { margin: 0 0 16px; overflow-wrap: anywhere; }
+.results-section { border-top: 1px solid var(--border); padding-top: 16px; margin-top: 16px; }
+.keyword-group { margin-bottom: 16px; }
+.keyword-group h4 { margin: 0 0 8px; font-size: .95rem; }
+.keyword-row { margin-bottom: 8px; }
+.keyword-label { margin: 0 0 4px; font-size: .85rem; color: var(--muted); }
+.keyword-row .muted { margin: 0; font-size: .9rem; }
+.tag-list { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; }
+.tag { border-radius: 999px; padding: 2px 10px; font-size: .9rem; overflow-wrap: anywhere; }
+.keyword-found { background: #e8f5ec; color: #16633d; }
+.keyword-missing { background: #fff; color: #a12323; border: 1px dashed #d49a9a; }
+.issue-list { list-style: none; margin: 0; padding: 0; }
+.issue-list li { border-left: 3px solid #b4781d; padding: 4px 0 4px 12px; margin-bottom: 12px; overflow-wrap: anywhere; }
+.issue-list p { margin: 0; }
+.issue-message { font-weight: 600; }
+.issue-rule { font-size: .85rem; color: var(--muted); }
+.ats-only-btn { margin-left: 8px; }
+
+/* Long requests. The spinner stops for reduced motion, the text still says what is happening. */
+.progress { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; }
+.progress p { margin: 0; }
+.progress-message { font-weight: 600; }
+.spinner { flex-shrink: 0; width: 20px; height: 20px; margin-top: 2px; border: 3px solid #c9d6ea; border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: none; border-top-color: #c9d6ea; }
+}
+
 .revision-panel {
   border-top: 1px solid var(--border);
   margin-top: 24px;
   padding-top: 12px;
 }
 
-.revision-panel [role="status"]:empty { margin: 0; }
+.revision-status { margin: 0; font-size: .95rem; }
+.revision-status:not(:empty) { margin-top: 4px; }
+/* An empty status line takes no row, so it adds no gap under the buttons. */
+.revision-actions .revision-status:not(:empty) { flex-basis: 100%; }
+.revision-summary .revision-actions .revision-status:not(:empty) { flex: 1 1 12rem; margin: 0; font-size: .85rem; }
+.revision-summary:focus { outline: none; }
 
 .suggestion-card {
   border: 1px solid var(--border);
@@ -234,3 +277,21 @@ a.button:hover { filter: brightness(.93); }
   background: var(--accent);
   color: #fff;
 }
+
+/* Stays at the top of the screen while the user works through the cards. */
+.revision-summary {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 0;
+  margin: 12px 0;
+}
+.revision-summary p { margin: 0; }
+.revision-summary-score { font-weight: 700; }
+.revision-summary-counts { color: var(--muted); font-size: .9rem; margin-bottom: 8px !important; }
+.revision-downloads { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 16px; }
+.revision-downloads h4 { margin: 0 0 4px; }
+.revision-downloads > .muted { margin: 0 0 8px; }
+.revision-panel > h3 { margin-top: 8px; }
