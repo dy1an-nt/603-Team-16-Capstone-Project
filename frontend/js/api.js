@@ -3,6 +3,13 @@
 const API_BASE = "";
 // sessionStorage, so the token is gone when the tab closes.
 const TOKEN_KEY = "accessToken";
+// No endpoint returns the current user, so the Account page shows the email used at login.
+const EMAIL_KEY = "accountEmail";
+
+function clearSession() {
+  sessionStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(EMAIL_KEY);
+}
 
 function errorMessage(body, status) {
   const detail = body?.detail;
@@ -39,9 +46,10 @@ async function apiRequest(path, options = {}, responseType = "json") {
     ? await resp.json()
     : null;
   if (!resp.ok) {
-    if (resp.status === 401) sessionStorage.removeItem(TOKEN_KEY);
+    if (resp.status === 401) clearSession();
     const error = new Error(errorMessage(body, resp.status));
     error.status = resp.status;
+    error.detail = body?.detail;
     throw error;
   }
   return body;
@@ -62,20 +70,22 @@ const api = {
       body: JSON.stringify({ email, password }),
     });
     sessionStorage.setItem(TOKEN_KEY, body.access_token);
+    sessionStorage.setItem(EMAIL_KEY, email);
     return body;
   },
   logout: async () => {
     try {
       await apiRequest("/auth/logout", { method: "POST" });
     } finally {
-      sessionStorage.removeItem(TOKEN_KEY);
+      clearSession();
     }
   },
   deleteAccount: async () => {
     await apiRequest("/account", { method: "DELETE" });
-    sessionStorage.removeItem(TOKEN_KEY);
+    clearSession();
   },
   isLoggedIn: () => sessionStorage.getItem(TOKEN_KEY) !== null,
+  accountEmail: () => sessionStorage.getItem(EMAIL_KEY),
   uploadResume: (file) => {
     const form = new FormData();
     form.append("file", file);

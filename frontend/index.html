@@ -56,7 +56,7 @@
     <section data-page="account" aria-labelledby="account-title" hidden>
     <div class="card" id="account">
       <h2 id="account-title" tabindex="-1">Account</h2>
-      <p class="muted">Log in to upload and save your resume, or register to get started.</p>
+      <p class="muted" id="account-intro">Log in to upload and save your resume, or register to get started.</p>
       <form id="auth-form">
         <p>
           <label for="auth-email">Email</label><br>
@@ -75,6 +75,7 @@
         <button type="button" class="secondary" id="register-btn">Register</button>
       </form>
       <div id="account-actions" hidden>
+        <p id="account-email"></p>
         <button type="button" id="logout-btn">Log out</button>
         <button type="button" class="danger" id="delete-account-btn">Delete account</button>
       </div>

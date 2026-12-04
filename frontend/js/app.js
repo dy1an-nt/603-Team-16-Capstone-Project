@@ -11,14 +11,21 @@ const passwordInput = document.getElementById("auth-password");
 const accountActions = document.getElementById("account-actions");
 const accountStatus = document.getElementById("account-status");
 
+const accountEmail = document.getElementById("account-email");
+
 let wasLoggedIn = null;
 
-function renderAccount(message) {
+// kind is "error", "success" or undefined for a neutral note.
+function renderAccount(message, kind) {
   const loggedIn = api.isLoggedIn();
   document.body.classList.toggle("is-guest", !loggedIn);
   authForm.hidden = loggedIn;
+  document.getElementById("account-intro").hidden = loggedIn;
   accountActions.hidden = !loggedIn;
-  accountStatus.textContent = message ?? (loggedIn ? "Logged in." : "Not logged in.");
+  const email = api.accountEmail();
+  accountEmail.textContent = loggedIn ? (email ? `Logged in as ${email}.` : "You are logged in.") : "";
+  accountStatus.textContent = message ?? (loggedIn ? "" : "Not logged in.");
+  accountStatus.className = kind ? `${kind}-message` : "muted";
   if (!loggedIn) clearParsedResume();
   updateUploadControls();
   // Logging in starts the user at step 1. Logging out leaves a member page,
@@ -30,17 +37,31 @@ function renderAccount(message) {
   wasLoggedIn = loggedIn;
 }
 
+// Plain text for the 422s a person can cause. The rules are Credentials and
+// Registration in backend/app/schemas.py. Anything else keeps the API message.
+function accountError(err) {
+  if (err.status === 422 && Array.isArray(err.detail)) {
+    const field = err.detail[0]?.loc?.at(-1);
+    if (field === "email") return "Enter a valid email address.";
+    if (field === "password") return "Password must be at least 8 characters.";
+    if (field === "privacy_accepted") return "Check the Privacy Policy box to register.";
+  }
+  return err.message;
+}
+
+// action may return a message that replaces successMessage.
 async function runAccountAction(action, successMessage) {
   // Disabled while a request runs, so a double click cannot send it twice.
   const buttons = document.querySelectorAll("#account button");
   buttons.forEach((b) => { b.disabled = true; });
+  accountStatus.className = "muted";
   accountStatus.textContent = "Working...";
   try {
-    await action();
+    const message = await action();
     passwordInput.value = "";
-    renderAccount(successMessage);
+    renderAccount(message || successMessage, "success");
   } catch (err) {
-    renderAccount(err.message);
+    renderAccount(accountError(err), "error");
   } finally {
     buttons.forEach((b) => { b.disabled = false; });
   }
@@ -48,10 +69,20 @@ async function runAccountAction(action, successMessage) {
 
 authForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  runAccountAction(() => api.login(emailInput.value, passwordInput.value), "Logged in.");
+  passwordInput.autocomplete = "current-password";
+  // No status text: the email line already says who is logged in.
+  runAccountAction(async () => {
+    await api.login(emailInput.value, passwordInput.value);
+  });
 });
 
 const privacyConsent = document.getElementById("privacy-consent");
+
+// Checking the box means a new account, so password managers offer to save
+// a new password instead of filling a saved one.
+privacyConsent.addEventListener("change", () => {
+  passwordInput.autocomplete = privacyConsent.checked ? "new-password" : "current-password";
+});
 
 document.getElementById("register-btn").addEventListener("click", () => {
   // Required only here, so logging in to an existing account never asks for it.
@@ -59,10 +90,18 @@ document.getElementById("register-btn").addEventListener("click", () => {
   const valid = authForm.reportValidity();
   privacyConsent.required = false;
   if (!valid) return;
-  runAccountAction(
-    () => api.register(emailInput.value, passwordInput.value, privacyConsent.checked),
-    "Account created. Log in to continue.",
-  );
+  passwordInput.autocomplete = "new-password";
+  const email = emailInput.value;
+  const password = passwordInput.value;
+  runAccountAction(async () => {
+    await api.register(email, password, privacyConsent.checked);
+    try {
+      await api.login(email, password);
+    } catch {
+      return "Account created. Log in to continue.";
+    }
+    return "Account created.";
+  });
 });
 
 document.getElementById("logout-btn").addEventListener("click", () => {
