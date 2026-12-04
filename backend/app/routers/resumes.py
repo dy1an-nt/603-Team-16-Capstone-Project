@@ -4,7 +4,7 @@
 from typing import Annotated
 
 import psycopg
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 
 from app.config import get_settings
@@ -79,9 +79,8 @@ async def upload_resume(
 
 
 @router.get("", response_model=list[ResumeSummary])
-def list_resumes():
-    # TODO(Week 7): list current user's resumes
-    raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, "list not implemented")
+def list_resumes(user: CurrentUser, conn: Db):
+    return ResumeRepository(conn).list_for_user(user["id"])
 
 
 @router.get("/{resume_id}", response_model=ResumeOut)
@@ -102,6 +101,9 @@ def get_resume(
 
 
 @router.delete("/{resume_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_resume(resume_id: int):
-    # TODO(Week 7): delete if owned by current user
-    raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, "delete not implemented")
+def delete_resume(resume_id: int, user: CurrentUser, conn: Db):
+    # Cascades to its job descriptions, analyses, and revisions (NFR-14).
+    if not ResumeRepository(conn).delete(user["id"], resume_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Resume not found.")
+    # A bare Response, so the empty 204 does not claim to be JSON.
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
