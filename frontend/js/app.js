@@ -70,9 +70,10 @@ async function runAccountAction(action, successMessage) {
 authForm.addEventListener("submit", (event) => {
   event.preventDefault();
   passwordInput.autocomplete = "current-password";
+  // No status text: the email line already says who is logged in.
   runAccountAction(async () => {
     await api.login(emailInput.value, passwordInput.value);
-  }, "Logged in.");
+  });
 });
 
 const privacyConsent = document.getElementById("privacy-consent");
@@ -99,7 +100,7 @@ document.getElementById("register-btn").addEventListener("click", () => {
     } catch {
       return "Account created. Log in to continue.";
     }
-    return "Account created. You are logged in.";
+    return "Account created.";
   });
 });
 
