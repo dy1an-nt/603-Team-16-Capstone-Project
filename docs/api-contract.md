@@ -328,7 +328,7 @@ POST /analyses/31/revisions
       "reason": "Adds Docker, a required skill.",
       "keywords_added": ["Docker"],
       "flagged": true,
-      "flag_reasons": ["new skill: Docker"],
+      "flag_reasons": ["Adds a skill not in your resume: Docker."],
       "accepted": null
     }
   ],
@@ -378,7 +378,7 @@ Content-Type: application/json
   "analysis_id": 31,
   "suggestions": [
     { "section": "experience", "original": "...", "revised": "...", "reason": "...", "keywords_added": [], "flagged": false, "flag_reasons": [], "accepted": true },
-    { "section": "experience", "original": "...", "revised": "...", "reason": "...", "keywords_added": ["Docker"], "flagged": true, "flag_reasons": ["new skill: Docker"], "accepted": false }
+    { "section": "experience", "original": "...", "revised": "...", "reason": "...", "keywords_added": ["Docker"], "flagged": true, "flag_reasons": ["Adds a skill not in your resume: Docker."], "accepted": false }
   ],
   "revised_text": "Sam Lee\nsam@example.com\n\nExperience\nSoftware Intern, Acme\n- Built REST APIs in Python backed by PostgreSQL for internal tools\n...",
   "original_match_score": 33,
