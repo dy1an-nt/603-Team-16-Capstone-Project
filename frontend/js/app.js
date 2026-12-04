@@ -2,7 +2,6 @@
 api.health().catch(() => {
   const statusEl = document.getElementById("api-status");
   statusEl.textContent = "We can't reach the server right now. Check your connection and reload the page.";
-  statusEl.hidden = false;
 });
 
 // ---------- Account (FR-1 to FR-3) ----------

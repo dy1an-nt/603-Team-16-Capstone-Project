@@ -459,7 +459,10 @@ def _num_pr(paragraph):
     if p_pr is not None and p_pr.numPr is not None:
         return p_pr.numPr
     style = paragraph.style
-    while style is not None:
+    seen = set()
+    # A damaged file can base a style on itself, so stop at a repeat.
+    while style is not None and style.style_id not in seen:
+        seen.add(style.style_id)
         style_p_pr = style.element.pPr
         if style_p_pr is not None and style_p_pr.numPr is not None:
             return style_p_pr.numPr
@@ -505,8 +508,16 @@ def _docx_paragraph_lines(document) -> list[str]:
     lines = []
     for paragraph in document.paragraphs:
         text = paragraph.text
-        if text.strip() and _is_bullet_item(paragraph, numbering):
-            text = f"• {text.lstrip()}"
+        stripped = text.lstrip()
+        # Some people type their own marker inside a list. Keep just that one.
+        if stripped and stripped[0] not in BULLET_STARTS:
+            try:
+                is_bullet = _is_bullet_item(paragraph, numbering)
+            except Exception:
+                # Markers are cosmetic. Bad numbering must not reject the file.
+                is_bullet = False
+            if is_bullet:
+                text = f"\u2022 {stripped}"
         lines.append(text)
     return lines
 

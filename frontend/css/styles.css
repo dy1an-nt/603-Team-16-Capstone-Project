@@ -180,7 +180,8 @@ a.button:hover { filter: brightness(.93); }
   input[type="file"] { padding: 12px; }
   /* Five member links fit one row as tabs, step number above the label.
      Labels sit on one line, so History and Account align with the steps. */
-  body:not(.is-guest) .site-nav { width: 100%; flex-wrap: nowrap; justify-content: space-between; gap: 0; overflow-x: auto; }
+  /* The padding keeps focus outlines inside the scroll box, which clips them. */
+  body:not(.is-guest) .site-nav { width: calc(100% + 16px); flex-wrap: nowrap; justify-content: space-between; gap: 0; overflow-x: auto; padding: 8px; margin: -8px; }
   body:not(.is-guest) .site-nav a { flex-direction: column; justify-content: flex-end; gap: 2px; padding: 6px; font-size: .875rem; white-space: nowrap; }
 }
 

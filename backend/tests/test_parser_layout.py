@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 from docx import Document
+from docx.enum.style import WD_STYLE_TYPE
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 
@@ -324,6 +325,48 @@ def test_docx_list_turned_off_on_a_paragraph_gets_no_bullet(monkeypatch):
 
     assert "• Built a REST API in Python" in text.splitlines()
     assert "Cut test time by 40%" in text.splitlines()
+
+
+def test_docx_list_item_with_typed_marker_gets_no_second_marker(monkeypatch):
+    monkeypatch.setattr(parser, "convert_docx_to_pdf", lambda _: None)
+    document = Document()
+    document.add_paragraph("- Built a REST API", style="List Bullet")
+    buffer = BytesIO()
+    document.save(buffer)
+
+    text, _ = parser.extract_document(buffer.getvalue(), "resume.docx")
+
+    assert text == "- Built a REST API"
+
+
+def test_docx_style_based_on_itself_does_not_hang(monkeypatch):
+    monkeypatch.setattr(parser, "convert_docx_to_pdf", lambda _: None)
+    document = Document()
+    style = document.styles.add_style("Looped", WD_STYLE_TYPE.PARAGRAPH)
+    based_on = OxmlElement("w:basedOn")
+    based_on.set(qn("w:val"), style.style_id)
+    style.element.append(based_on)
+    document.add_paragraph("Built a REST API", style="Looped")
+    buffer = BytesIO()
+    document.save(buffer)
+
+    text, _ = parser.extract_document(buffer.getvalue(), "resume.docx")
+
+    assert text == "Built a REST API"
+
+
+def test_docx_bad_list_numbering_still_parses(monkeypatch):
+    monkeypatch.setattr(parser, "convert_docx_to_pdf", lambda _: None)
+    document = Document()
+    paragraph = document.add_paragraph("Built a REST API", style="List Bullet")
+    num_id = paragraph._p.get_or_add_pPr().get_or_add_numPr().get_or_add_numId()
+    num_id.set(qn("w:val"), "x")
+    buffer = BytesIO()
+    document.save(buffer)
+
+    text, _ = parser.extract_document(buffer.getvalue(), "resume.docx")
+
+    assert text == "Built a REST API"
 
 
 def test_docx_bullet_markers_do_not_change_ats_score(monkeypatch):

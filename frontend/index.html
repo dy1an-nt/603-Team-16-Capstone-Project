@@ -148,8 +148,8 @@
 
   <footer class="site-footer">
     <a href="privacy.html">Privacy Policy</a>
-    <!-- Shown only when the health check fails. app.js fills it in. -->
-    <span id="api-status" class="error-message" role="status" hidden></span>
+    <!-- Empty unless the health check fails. Not hidden, so screen readers announce the text app.js adds. -->
+    <span id="api-status" class="error-message" role="status"></span>
   </footer>
 
   <script src="js/api.js"></script>
