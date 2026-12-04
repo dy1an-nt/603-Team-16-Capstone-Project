@@ -567,6 +567,114 @@ def test_revisions_hide_another_users_records(client):
     assert revision_count() == 1
 
 
+# ---------- History (FR-20, NFR-9) ----------
+def test_list_analyses_is_newest_first_with_job_title_and_revision(client):
+    use_llm(FakeLLM(JOB_JSON, SUGGESTIONS_JSON))
+    user = register(client)
+    headers = login(client)
+    resume_id = create_resume(user["id"])
+    ats_only = client.post("/analyses", headers=headers, json={"resume_id": resume_id}).json()
+    job = create_job_analysis(client, headers, resume_id)
+    revision = client.post(f"/analyses/{job['id']}/revisions", headers=headers).json()
+
+    response = client.get(f"/resumes/{resume_id}/analyses", headers=headers)
+
+    assert response.status_code == 200
+    newest, oldest = response.json()
+    assert newest["id"] == job["id"]
+    assert newest["has_job_description"] is True
+    assert newest["job_title"] == "Software Engineer"
+    assert newest["match_score"] == job["match_score"]
+    assert newest["latest_revision_id"] == revision["id"]
+    assert oldest == {
+        "id": ats_only["id"],
+        "created_at": ats_only["created_at"],
+        "ats_score": ats_only["ats_score"],
+        "match_score": None,
+        "has_job_description": False,
+        "job_title": None,
+        "latest_revision_id": None,
+    }
+
+
+def test_list_analyses_is_empty_for_a_new_resume(client):
+    user = register(client)
+    resume_id = create_resume(user["id"])
+
+    response = client.get(f"/resumes/{resume_id}/analyses", headers=login(client))
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_list_analyses_hides_another_users_resume(client):
+    ann = register(client)
+    register(client, BOB)
+    created = create_ats_analysis(client, ann["id"], login(client))
+
+    response = client.get(
+        f"/resumes/{created['resume_id']}/analyses", headers=login(client, BOB)
+    )
+
+    assert response.status_code == 404
+
+
+def test_list_analyses_missing_resume_returns_404(client):
+    register(client)
+
+    response = client.get("/resumes/999999/analyses", headers=login(client))
+
+    assert response.status_code == 404
+
+
+def test_list_analyses_requires_authentication(client):
+    assert client.get("/resumes/1/analyses").status_code == 401
+
+
+def test_get_revision_returns_saved_decisions(client):
+    use_llm(FakeLLM(JOB_JSON, SUGGESTIONS_JSON))
+    user = register(client)
+    headers = login(client)
+    analysis = create_job_analysis(client, headers, create_resume(user["id"]))
+    revision = client.post(f"/analyses/{analysis['id']}/revisions", headers=headers).json()
+    patched = client.patch(
+        f"/revisions/{revision['id']}",
+        headers=headers,
+        json={"decisions": [{"index": 0, "accepted": True}]},
+    ).json()
+
+    response = client.get(f"/revisions/{revision['id']}", headers=headers)
+
+    assert response.status_code == 200
+    assert response.json() == patched
+    assert response.json()["suggestions"][0]["accepted"] is True
+
+
+def test_get_revision_hides_another_users_revision(client):
+    use_llm(FakeLLM(JOB_JSON, SUGGESTIONS_JSON))
+    ann = register(client)
+    register(client, BOB)
+    headers = login(client)
+    analysis = create_job_analysis(client, headers, create_resume(ann["id"]))
+    revision = client.post(f"/analyses/{analysis['id']}/revisions", headers=headers).json()
+
+    response = client.get(f"/revisions/{revision['id']}", headers=login(client, BOB))
+
+    assert response.status_code == 404
+
+
+def test_get_revision_missing_returns_404(client):
+    register(client)
+
+    response = client.get("/revisions/999999", headers=login(client))
+
+    assert response.status_code == 404
+
+
+def test_get_revision_requires_authentication(client):
+    assert client.get("/revisions/1").status_code == 401
+
+
 def test_rescore_includes_semantic_score(client, monkeypatch):
     use_semantic(monkeypatch, 0.5)
     use_llm(FakeLLM(JOB_JSON, SUGGESTIONS_JSON))

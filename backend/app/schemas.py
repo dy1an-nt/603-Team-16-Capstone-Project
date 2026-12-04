@@ -104,6 +104,20 @@ class AnalysisOut(BaseModel):
     created_at: datetime
 
 
+class AnalysisSummary(BaseModel):
+    """One past analysis in a resume's history (FR-20). No issue or keyword detail."""
+
+    id: int
+    created_at: datetime
+    ats_score: int = Field(ge=0, le=100)
+    # Null for an ATS-only analysis.
+    match_score: int | None = Field(ge=0, le=100)
+    has_job_description: bool
+    job_title: str | None
+    # The newest revision made from this analysis, for GET /revisions/{id}.
+    latest_revision_id: int | None
+
+
 # ---------- LLM output: revision suggestions (FR-14, FR-15) ----------
 class SuggestionDraft(BaseModel):
     # Only the fields the LLM may set. Extra keys such as "flagged" or

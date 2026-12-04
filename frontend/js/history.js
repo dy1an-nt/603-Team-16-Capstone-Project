@@ -1,5 +1,6 @@
-// Saved resumes: list, reopen, and delete (FR-20, UC-5, NFR-14).
-// Past analyses cannot be listed yet: the API has no endpoint for them.
+// Saved resumes and their analyses: list, reopen, and delete (FR-20, UC-5, NFR-14).
+// Saved rewrites are not reopened yet. That needs the revision panel in
+// results.js to accept an existing revision from api.getRevision.
 const historyPage = document.querySelector('[data-page="history"]');
 const historyList = document.getElementById("history-list");
 const historyEmpty = document.getElementById("history-empty");
@@ -15,7 +16,10 @@ function setHistoryStatus(text, className = "muted") {
 function historyError(error, action) {
   if (error.status === 401) {
     // api.js already dropped the token. renderAccount sends the user to log in.
-    renderAccount("Your session has expired. Log in again to see your saved resumes.");
+    // Each resume's analyses request can fail this way, so only the first one does.
+    if (!document.body.classList.contains("is-guest")) {
+      renderAccount("Your session has expired. Log in again to see your saved resumes.");
+    }
     return null;
   }
   // fetch rejects with a TypeError and no status when the server can't be reached.
@@ -108,6 +112,85 @@ async function deleteSavedResume(summary, row) {
   setHistoryStatus(`Deleted ${summary.name}.`, "success-message");
 }
 
+async function openSavedAnalysis(summary, analysisSummary, row) {
+  const generation = historyGeneration;
+  setRowBusy(row, true);
+  setHistoryStatus(`Opening the analysis of ${summary.name}...`);
+  try {
+    const [resume, analysis] = await Promise.all([
+      api.getResume(summary.id),
+      api.getAnalysis(analysisSummary.id),
+    ]);
+    if (generation !== historyGeneration || !api.isLoggedIn()) return;
+    setHistoryStatus("");
+    // results.js resets the results from a MutationObserver, which runs after
+    // this function. Running its reset now, for the cleared and then the new
+    // resume, leaves it nothing to clear once displayAnalysis has drawn.
+    clearParsedResume();
+    updateAnalysisControls();
+    showSavedResume(resume);
+    updateAnalysisControls();
+    displayAnalysis(analysis);
+    goTo("results");
+  } catch (error) {
+    if (generation !== historyGeneration) return;
+    if (error.status === 404) {
+      setHistoryStatus("That analysis no longer exists. It may have been deleted in another tab.", "error-message");
+      return;
+    }
+    const message = historyError(error, "open that analysis");
+    if (message) setHistoryStatus(message, "error-message");
+  } finally {
+    setRowBusy(row, false);
+  }
+}
+
+function analysisRow(summary, analysis, row) {
+  const item = document.createElement("li");
+  item.className = "history-analysis";
+
+  const details = document.createElement("span");
+  const when = document.createElement("time");
+  when.dateTime = analysis.created_at;
+  when.textContent = formatUploadDate(analysis.created_at) || "Analysis";
+  const scores = [`ATS ${analysis.ats_score}/100`];
+  scores.push(typeof analysis.match_score === "number" ? `Match ${analysis.match_score}/100` : "ATS only");
+  if (analysis.job_title) scores.push(analysis.job_title);
+  // textContent only: the job title comes from user-pasted text.
+  details.append(when, ` \u00b7 ${scores.join(" \u00b7 ")}`);
+
+  const view = document.createElement("button");
+  view.type = "button";
+  view.className = "secondary";
+  view.textContent = "View results";
+  view.setAttribute("aria-label", `View results from ${when.textContent} for ${summary.name}`);
+  view.addEventListener("click", () => openSavedAnalysis(summary, analysis, row));
+
+  item.append(details, view);
+  return item;
+}
+
+async function loadAnalyses(summary, row, container, generation) {
+  container.textContent = "Loading analyses...";
+  try {
+    const analyses = await api.listAnalyses(summary.id);
+    if (generation !== historyGeneration || !api.isLoggedIn()) return;
+    if (analyses.length === 0) {
+      container.textContent = "No analyses yet.";
+      return;
+    }
+    const list = document.createElement("ul");
+    list.setAttribute("aria-label", `Analyses of ${summary.name}`);
+    list.append(...analyses.map((analysis) => analysisRow(summary, analysis, row)));
+    container.replaceChildren(list);
+  } catch (error) {
+    if (generation !== historyGeneration) return;
+    // A 404 means the resume was deleted elsewhere. Opening it reports that.
+    if (error.status === 401) historyError(error, "load analyses");
+    else container.textContent = "Could not load analyses.";
+  }
+}
+
 function historyRow(resume) {
   const summary = { id: resume.id, name: resume.filename || "Untitled resume" };
   const row = document.createElement("li");
@@ -141,7 +224,11 @@ function historyRow(resume) {
   deleteButton.addEventListener("click", () => deleteSavedResume(summary, row));
   actions.append(openButton, deleteButton);
 
-  row.append(details, actions);
+  const analyses = document.createElement("div");
+  analyses.className = "history-analyses muted";
+
+  row.append(details, actions, analyses);
+  loadAnalyses(summary, row, analyses, historyGeneration);
   return row;
 }
 

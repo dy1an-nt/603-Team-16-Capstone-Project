@@ -9,8 +9,8 @@ from fastapi.concurrency import run_in_threadpool
 
 from app.config import get_settings
 from app.db import get_db
-from app.repositories import ResumeRepository
-from app.schemas import ResumeOut, ResumeSummary
+from app.repositories import AnalysisRepository, ResumeRepository
+from app.schemas import AnalysisSummary, ResumeOut, ResumeSummary
 from app.security import CurrentUser, get_current_user
 from app.services import parser
 
@@ -98,6 +98,14 @@ def get_resume(
         )
 
     return resume
+
+
+@router.get("/{resume_id}/analyses", response_model=list[AnalysisSummary])
+def list_resume_analyses(resume_id: int, user: CurrentUser, conn: Db):
+    analyses = AnalysisRepository(conn).list_for_resume(user["id"], resume_id)
+    if analyses is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Resume not found.")
+    return analyses
 
 
 @router.delete("/{resume_id}", status_code=status.HTTP_204_NO_CONTENT)

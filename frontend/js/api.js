@@ -84,6 +84,8 @@ const api = {
   listResumes: () => apiRequest("/resumes"),
   getResume: (id) => apiRequest(`/resumes/${id}`),
   deleteResume: (id) => apiRequest(`/resumes/${id}`, { method: "DELETE" }),
+  listAnalyses: (resumeId) => apiRequest(`/resumes/${resumeId}/analyses`),
+  getAnalysis: (id) => apiRequest(`/analyses/${id}`),
   //send saved resume id and optional job description for analysis. Callers pass trimmed text.
   createAnalysis: (resumeId, jobDescription) => {
     const body = {resume_id: resumeId};
@@ -104,6 +106,7 @@ const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ decisions }),
     }),
+  getRevision: (id) => apiRequest(`/revisions/${id}`),
   exportRevision: (id, format) =>
     apiRequest(`/revisions/${id}/export?fmt=${format}`, {}, "blob"),
 };
