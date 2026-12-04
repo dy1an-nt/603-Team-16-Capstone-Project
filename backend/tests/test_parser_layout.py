@@ -284,6 +284,67 @@ def test_docx_upload_survives_bad_column_setting(monkeypatch):
     assert "Jane Doe" in text
 
 
+def list_docx(turn_off_second_bullet: bool = False) -> bytes:
+    document = Document()
+    document.add_paragraph("Experience")
+    document.add_paragraph("Software Intern | Acme Corp | 2023 - 2024")
+    document.add_paragraph("Built a REST API in Python", style="List Bullet")
+    second = document.add_paragraph("Cut test time by 40%", style="List Bullet")
+    document.add_paragraph("Ranked first of 30 teams", style="List Number")
+    if turn_off_second_bullet:
+        # A direct numId of 0 removes the list the style applies.
+        num_pr = second._p.get_or_add_pPr().get_or_add_numPr()
+        num_pr.get_or_add_numId().val = 0
+    buffer = BytesIO()
+    document.save(buffer)
+    return buffer.getvalue()
+
+
+def test_docx_list_bullets_keep_a_bullet_marker(monkeypatch):
+    monkeypatch.setattr(parser, "convert_docx_to_pdf", lambda _: None)
+
+    text, metadata = parser.extract_document(list_docx(), "resume.docx")
+
+    assert text.splitlines() == [
+        "Experience",
+        "Software Intern | Acme Corp | 2023 - 2024",
+        "• Built a REST API in Python",
+        "• Cut test time by 40%",
+        "Ranked first of 30 teams",
+    ]
+    assert metadata["has_unusual_symbols"] is False
+
+
+def test_docx_list_turned_off_on_a_paragraph_gets_no_bullet(monkeypatch):
+    monkeypatch.setattr(parser, "convert_docx_to_pdf", lambda _: None)
+
+    text, _ = parser.extract_document(
+        list_docx(turn_off_second_bullet=True), "resume.docx"
+    )
+
+    assert "• Built a REST API in Python" in text.splitlines()
+    assert "Cut test time by 40%" in text.splitlines()
+
+
+def test_docx_bullet_markers_do_not_change_ats_score(monkeypatch):
+    monkeypatch.setattr(parser, "convert_docx_to_pdf", lambda _: None)
+
+    text, metadata = parser.extract_document(list_docx(), "resume.docx")
+    plain = text.replace("• ", "")
+
+    assert ats_scorer.score(parser.split_sections(text), metadata) == (
+        ats_scorer.score(parser.split_sections(plain), metadata)
+    )
+
+
+def test_docx_without_lists_has_no_bullets(monkeypatch):
+    monkeypatch.setattr(parser, "convert_docx_to_pdf", lambda _: None)
+
+    text, _ = parser.extract_document(simple_docx(), "resume.docx")
+
+    assert "•" not in text
+
+
 FIXTURES = Path(__file__).parent / "fixtures"
 
 # Wide enough that the next line's first word would not have fit after it.
