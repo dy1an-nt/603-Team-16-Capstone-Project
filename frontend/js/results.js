@@ -21,71 +21,130 @@ function displayAnalysis(analysis) {
 
     resultsBody.replaceChildren();
 
-    const atsScore = document.createElement("h3"); //create heading for ATS /100
-    atsScore.textContent = `ATS score: ${analysis.ats_score}/100`;
-    resultsBody.append(atsScore);
+    const summary = revisionElement("div", "", "score-summary");
+    summary.append(scoreTile("ATS score", analysis.ats_score,
+        "Rule-based check of your original resume."));
 
+    let matchTile = null;
     if (typeof analysis.match_score === "number") { //if analysis contains job match score, show it
-        const matchScore = document.createElement("h3");
-        matchScore.textContent = `Job match score: ${analysis.match_score}/100`;
-        resultsBody.append(matchScore);
+        matchTile = scoreTile("Job match score", analysis.match_score,
+            "How well your resume fits this job description.");
+        summary.append(matchTile);
+    } else {
+        const note = revisionElement("div", "", "score-tile score-tile-empty");
+        note.append(revisionElement("p", "No job match score", "score-label"),
+            revisionElement("p", "Paste a job description on the Analyze page to compare your resume to a job.",
+                "score-note"));
+        summary.append(note);
+    }
+    resultsBody.append(summary);
+
+    const job = analysis.job_requirements;
+    if (job?.job_title) {
+        const title = revisionElement("p", "Matched against: ", "job-title");
+        title.append(revisionElement("strong", job.job_title));
+        resultsBody.append(title);
     }
 
     // keywords is null for an ATS-only analysis.
     if (analysis.keywords) {
-        const matchedHeading = document.createElement("h3");
-        matchedHeading.textContent = "Matched keywords";
-        resultsBody.append(matchedHeading);
-
-        const matchedKeywords = document.createElement("p");
-        matchedKeywords.textContent = analysis.keywords.matched.length > 0
-            ? analysis.keywords.matched.join(", ")
-            : "No matching keywords found.";
-        resultsBody.append(matchedKeywords);
-
-        const missingHeading = document.createElement("h3");
-        missingHeading.textContent = "Missing keywords";
-        resultsBody.append(missingHeading);
-
-        const missingKeywords = document.createElement("p");
-        missingKeywords.textContent = analysis.keywords.missing.length > 0
-            ? analysis.keywords.missing.join(", ")
-            : "No missing keywords.";
-        resultsBody.append(missingKeywords);
+        const keywordsSection = revisionElement("section", "", "results-section");
+        keywordsSection.append(revisionElement("h3", "Keywords"));
+        const matched = new Set(analysis.keywords.matched);
+        // Required and preferred come from the job description. Fall back to the
+        // combined report when the requirements are missing.
+        const groups = job
+            ? [["Required skills", job.required_skills], ["Preferred skills", job.preferred_skills]]
+            : [["Skills", [...analysis.keywords.matched, ...analysis.keywords.missing]]];
+        for (const [label, skills] of groups) {
+            if (skills.length === 0) continue;
+            const found = skills.filter((skill) => matched.has(skill));
+            const missing = skills.filter((skill) => !matched.has(skill));
+            const group = revisionElement("div", "", "keyword-group");
+            group.append(revisionElement("h4", `${label}: ${found.length} of ${skills.length} found`));
+            group.append(keywordList("Found in your resume", found, "keyword-found"));
+            group.append(keywordList("Missing from your resume", missing, "keyword-missing"));
+            keywordsSection.append(group);
+        }
+        if (keywordsSection.childElementCount === 1) {
+            keywordsSection.append(revisionElement("p", "No skills were found in the job description.", "muted"));
+        }
+        resultsBody.append(keywordsSection);
     }
 
-    const issuesHeading = document.createElement("h3");
-    issuesHeading.textContent = "ATS issues";
-    resultsBody.append(issuesHeading);
+    const issuesSection = revisionElement("section", "", "results-section");
+    issuesSection.append(revisionElement("h3", `ATS issues (${analysis.issues.length})`));
 
     if (analysis.issues.length === 0) { //if no issues are found
-        const message = document.createElement("p");
-        message.textContent = "No ATS issues found.";
-        resultsBody.append(message);
+        issuesSection.append(revisionElement("p", "No ATS issues found."));
     } else {
-        const issuesList = document.createElement("ul");
+        const issuesList = revisionElement("ul", "", "issue-list");
 
         for (const issue of analysis.issues) { //list item for each issue
             const item = document.createElement("li");
-
-            const rule = document.createElement("p");
-            rule.textContent = `Rule: ${issue.rule}`;
-
-            const message = document.createElement("p");
-            message.textContent = issue.message;
-
-            const fix = document.createElement("p");
-            fix.textContent = `Suggested fix: ${issue.fix}`;
-
-            item.append(rule, message, fix);
+            item.append(
+                revisionElement("p", issue.message, "issue-message"),
+                revisionElement("p", `Suggested fix: ${issue.fix}`),
+                revisionElement("p", `Rule: ${issue.rule}`, "issue-rule"),
+            );
             issuesList.append(item);
         }
 
-        resultsBody.append(issuesList);
+        issuesSection.append(issuesList);
     }
+    resultsBody.append(issuesSection);
 
-    resultsBody.append(createRevisionPanel(analysis.id));
+    resultsBody.append(createRevisionPanel(analysis.id, (revision) => {
+        updateMatchTile(matchTile, revision);
+    }));
     resultsSection.hidden = false;
+}
+
+function scoreTile(label, score, note) {
+    const tile = revisionElement("div", "", "score-tile");
+    const value = revisionElement("p", "", "score-value");
+    value.append(revisionElement("span", String(score), "score-number"),
+        revisionElement("span", "/100", "score-max"));
+    tile.append(revisionElement("p", label, "score-label"), value,
+        revisionElement("p", note, "score-note"));
+    return tile;
+}
+
+// The match tile shows the re-scored resume once a decision changes it.
+// Only the match score is re-scored, so the ATS tile keeps the original.
+function updateMatchTile(tile, revision) {
+    if (!tile || !tile.isConnected || revision.new_match_score == null) return;
+    tile.querySelector(".score-number").textContent = String(revision.new_match_score);
+    tile.querySelector(".score-note").textContent = revision.new_match_score === revision.original_match_score
+        ? "Your accepted suggestions have not changed this score."
+        : `Was ${revision.original_match_score} before your accepted suggestions.`;
+}
+
+function keywordList(label, keywords, className) {
+    const wrapper = revisionElement("div", "", "keyword-row");
+    wrapper.append(revisionElement("p", `${label} (${keywords.length})`, "keyword-label"));
+    if (keywords.length === 0) {
+        wrapper.append(revisionElement("p", "None", "muted"));
+        return wrapper;
+    }
+    const list = revisionElement("ul", "", "tag-list");
+    for (const keyword of keywords) {
+        list.append(revisionElement("li", keyword, `tag ${className}`));
+    }
+    wrapper.append(list);
+    return wrapper;
+}
+
+// A spinner and a time estimate for slow requests. Callers put it in a status line.
+function progressElement(message, note) {
+    const progress = revisionElement("div", "", "progress");
+    const spinner = revisionElement("span", "", "spinner");
+    spinner.setAttribute("aria-hidden", "true");
+    const text = document.createElement("div");
+    text.append(revisionElement("p", message, "progress-message"));
+    if (note) text.append(revisionElement("p", note, "muted"));
+    progress.append(spinner, text);
+    return progress;
 }
 
 //get analysis results, display them or show error
@@ -99,7 +158,16 @@ async function runAnalysis(resumeId, jobDescription) {
     analyzing = true;
     updateAnalysisControls();
     resultsSection.hidden = false;
-    resultsBody.textContent = "Analyzing..."; //show while waiting for results
+    //show while waiting for results. The status line goes in empty, so the message is announced.
+    const progress = statusLine("progress-live");
+    resultsBody.replaceChildren(progress);
+    setTimeout(() => {
+        if (!progress.isConnected) return;
+        progress.append(progressElement(
+            jobDescription ? "Analyzing your resume against the job description..." : "Checking your resume...",
+            jobDescription ? "This can take up to about 20 seconds." : "This usually takes a few seconds.",
+        ));
+    }, 50);
 
     try {
         const analysis = await api.createAnalysis(resumeId, jobDescription);
@@ -149,7 +217,7 @@ function displayAnalysisError(error, resumeId, jobDescription) {
         const atsOnlyButton = document.createElement("button");
         atsOnlyButton.type = "button";
         atsOnlyButton.textContent = "ATS score only"; //only ATS
-        atsOnlyButton.style.marginLeft = "8px";
+        atsOnlyButton.className = "ats-only-btn";
         atsOnlyButton.addEventListener("click", () => runAnalysis(resumeId, ""));
         resultsBody.append(atsOnlyButton);
     }
@@ -224,28 +292,37 @@ function revisionButton(text) {
     return button;
 }
 
-function createRevisionPanel(analysisId) {
+// A status line beside the control it reports on, so feedback shows where the user clicked.
+function statusLine(className) {
+    const status = revisionElement("div", "", className);
+    status.setAttribute("role", "status");
+    return status;
+}
+
+function createRevisionPanel(analysisId, onRevision) {
     const panel = revisionElement("section", "", "revision-panel");
+    const heading = revisionElement("h3", "Rewrite suggestions");
     const disclosure = revisionElement("p",
         "Generating suggestions sends your resume text to a third-party AI service.", "muted");
     const generate = revisionButton("Get rewrite suggestions");
-    const status = revisionElement("p", "");
-    status.setAttribute("role", "status");
+    const generateStatus = statusLine("revision-status");
     const review = document.createElement("div");
 
-    async function runRevisionAction(action, pendingMessage, successMessage = "", fallbackMessage) {
+    // Runs one request with every panel button disabled. Feedback goes to `status`,
+    // the line next to the control that started it.
+    async function runRevisionAction({ action, status, pending, success = "", fallback, trigger }) {
         const buttons = [...panel.querySelectorAll("button:not(:disabled)")];
         buttons.forEach((button) => { button.disabled = true; });
         const generation = analysisGeneration;
         revising = true;
         updateAnalysisControls();
         status.classList.remove("error-message");
-        status.textContent = pendingMessage;
+        status.replaceChildren(pending);
 
         try {
             const result = await action();
             if (!panel.isConnected) return;
-            status.textContent = successMessage;
+            status.textContent = typeof success === "function" ? success(result) : success;
             return result;
         } catch (error) {
             if (!panel.isConnected) return;
@@ -259,12 +336,14 @@ function createRevisionPanel(analysisId) {
             if (networkError) {
                 status.textContent = "Could not reach the server. Check your connection and try again.";
             } else {
-                status.textContent = error.status === 502 && fallbackMessage
-                    ? fallbackMessage
-                    : error.message;
+                status.textContent = error.status === 502 && fallback ? fallback : error.message;
             }
         } finally {
             buttons.forEach((button) => { button.disabled = false; });
+            // A disabled button drops keyboard focus. Give it back to the control the user used.
+            if (trigger?.isConnected && (document.activeElement === document.body || document.activeElement === trigger)) {
+                trigger.focus();
+            }
             // A resume change already reset `revising`.
             if (generation === analysisGeneration) {
                 revising = false;
@@ -273,8 +352,22 @@ function createRevisionPanel(analysisId) {
         }
     }
 
-    function renderRevision(revision, focusedIndex, focusedChoice) {
+    function matchSummary(revision) {
+        if (revision.original_match_score == null) return "";
+        // new_match_score stays null until the first decision is saved.
+        return revision.new_match_score == null || revision.new_match_score === revision.original_match_score
+            ? `Match score: ${revision.original_match_score}`
+            : `Match score: ${revision.original_match_score} → ${revision.new_match_score}`;
+    }
+
+    function savedMessage(revision, saved = "Decision saved.") {
+        const score = revision.new_match_score == null ? "" : ` Match score is now ${revision.new_match_score}.`;
+        return `${saved}${score}`;
+    }
+
+    function renderRevision(initial) {
         review.replaceChildren();
+        let revision = initial;
 
         if (revision.suggestions.length === 0) {
             review.append(revisionElement("p", "No rewrite suggestions were returned."));
@@ -285,17 +378,28 @@ function createRevisionPanel(analysisId) {
             "Review every suggestion before using it. Flagged items add things not found in your resume.",
             "revision-warning"));
 
-        if (revision.original_match_score != null && revision.new_match_score != null) {
-            review.append(revisionElement("p",
-                `Match score: ${revision.original_match_score} → ${revision.new_match_score}`));
-        }
+        // Stays in view while scrolling the cards, so the score and counts are always visible.
+        const summary = revisionElement("div", "", "revision-summary");
+        const summaryScore = revisionElement("p", "", "revision-summary-score");
+        const summaryCounts = revisionElement("p", "", "revision-summary-counts");
+        const bulk = revisionElement("div", "", "revision-actions");
+        const hasFlagged = revision.suggestions.some((suggestion) => suggestion.flagged);
+        // Flagged suggestions add claims not found in the resume, so each needs its own review.
+        const acceptAll = revisionButton(hasFlagged ? "Accept all unflagged" : "Accept all");
+        const rejectAll = revisionButton("Reject all");
+        acceptAll.className = "secondary";
+        rejectAll.className = "secondary";
+        const bulkStatus = statusLine("revision-status");
+        // On the button row, so a message does not make the sticky bar taller.
+        bulk.append(acceptAll, rejectAll, bulkStatus);
+        summary.tabIndex = -1;
+        summary.append(summaryScore, summaryCounts, bulk);
+        review.append(summary);
 
-        let focusTarget;
-        revision.suggestions.forEach((suggestion, index) => {
+        const cards = revision.suggestions.map((suggestion, index) => {
             const card = revisionElement("article", "", "suggestion-card");
-            if (suggestion.accepted === true) card.classList.add("suggestion-accepted");
-            if (suggestion.accepted === false) card.classList.add("suggestion-rejected");
-            card.append(revisionElement("h4", suggestion.section, "suggestion-section"));
+            const label = `${index + 1}. ${suggestion.section}`;
+            card.append(revisionElement("h4", label, "suggestion-section"));
 
             if (suggestion.flagged) {
                 card.classList.add("suggestion-flagged");
@@ -310,14 +414,14 @@ function createRevisionPanel(analysisId) {
             }
 
             const comparison = revisionElement("dl", "", "suggestion-comparison");
-            for (const [label, text, className] of [
+            for (const [title, text, className] of [
                 ["Original", suggestion.original, "comparison-original"],
                 ["Revised", suggestion.revised, "comparison-revised"],
             ]) {
                 const side = revisionElement("div", "", className);
                 const body = document.createElement("dd");
                 body.append(resumeTextElement(text));
-                side.append(revisionElement("dt", label), body);
+                side.append(revisionElement("dt", title), body);
                 comparison.append(side);
             }
             card.append(comparison, revisionElement("p", `Reason: ${suggestion.reason}`, "suggestion-reason"));
@@ -332,35 +436,48 @@ function createRevisionPanel(analysisId) {
             }
 
             const actions = revisionElement("div", "", "revision-actions");
-            for (const [label, accepted] of [["Accept", true], ["Reject", false]]) {
-                const button = revisionButton(label);
+            const status = statusLine("revision-status");
+            const buttons = {};
+            for (const [text, accepted] of [["Accept", true], ["Reject", false]]) {
+                const button = revisionButton(text);
                 button.className = "secondary";
-                button.setAttribute("aria-pressed", String(suggestion.accepted === accepted));
+                // The visible text alone repeats on every card.
+                button.setAttribute("aria-label", `${text} suggestion ${label}`);
                 button.addEventListener("click", async () => {
                     // Already saved. Sending it again would only re-run the match score.
-                    if (suggestion.accepted === accepted) return;
-                    const updated = await runRevisionAction(
-                        () => api.updateRevision(revision.id, [{ index, accepted }]),
-                        "Saving decision...",
-                        "Decision saved.",
-                    );
-                    if (updated) renderRevision(updated, index, accepted);
+                    if (revision.suggestions[index].accepted === accepted) return;
+                    const updated = await runRevisionAction({
+                        action: () => api.updateRevision(revision.id, [{ index, accepted }]),
+                        status,
+                        pending: "Saving decision...",
+                        success: savedMessage,
+                        trigger: button,
+                    });
+                    if (updated) applyRevision(updated, status);
                 });
-                if (index === focusedIndex && accepted === focusedChoice) focusTarget = button;
+                buttons[accepted] = button;
                 actions.append(button);
             }
+            actions.append(status);
             card.append(actions);
             review.append(card);
+            return { card, buttons };
         });
 
+        const downloadSection = revisionElement("div", "", "revision-downloads");
+        const downloadNote = revisionElement("p", "", "muted");
         const downloads = revisionElement("div", "", "revision-actions");
+        const downloadStatus = statusLine("revision-status");
         for (const format of ["txt", "docx", "pdf"]) {
             const button = revisionButton(`Download .${format}`);
             button.addEventListener("click", async () => {
-                const file = await runRevisionAction(
-                    () => api.exportRevision(revision.id, format),
-                    "Preparing download...",
-                );
+                const file = await runRevisionAction({
+                    action: () => api.exportRevision(revision.id, format),
+                    status: downloadStatus,
+                    pending: `Preparing .${format} download...`,
+                    success: `Your .${format} download has started.`,
+                    trigger: button,
+                });
                 if (!file) return;
 
                 const url = URL.createObjectURL(file.blob);
@@ -374,24 +491,85 @@ function createRevisionPanel(analysisId) {
             });
             downloads.append(button);
         }
-        review.append(downloads);
-        focusTarget?.focus();
+        downloadSection.append(revisionElement("h4", "Download your resume"), downloadNote, downloads, downloadStatus);
+        review.append(downloadSection);
+
+        // Bulk actions send every changed decision in one request.
+        for (const [button, accepted] of [[acceptAll, true], [rejectAll, false]]) {
+            button.addEventListener("click", async () => {
+                const decisions = revision.suggestions
+                    .map((suggestion, index) => ({ suggestion, index }))
+                    .filter(({ suggestion }) => suggestion.accepted !== accepted && !(accepted && suggestion.flagged))
+                    .map(({ index }) => ({ index, accepted }));
+                if (decisions.length === 0) {
+                    bulkStatus.classList.remove("error-message");
+                    bulkStatus.textContent = accepted
+                        ? `Every ${hasFlagged ? "unflagged " : ""}suggestion is already accepted.`
+                        : "Every suggestion is already rejected.";
+                    return;
+                }
+                const updated = await runRevisionAction({
+                    action: () => api.updateRevision(revision.id, decisions),
+                    status: bulkStatus,
+                    pending: "Saving decisions...",
+                    success: (result) => savedMessage(result, `${decisions.length} decisions saved.`),
+                    trigger: button,
+                });
+                if (updated) applyRevision(updated, bulkStatus);
+            });
+        }
+
+        // Updates the cards in place, so each status line and the focused button survive a save.
+        // Other status lines are cleared, since an older "Match score is now" would be stale.
+        function applyRevision(updated, reportedBy) {
+            revision = updated;
+            review.querySelectorAll(".revision-status").forEach((line) => {
+                if (line !== reportedBy) line.replaceChildren();
+            });
+            revision.suggestions.forEach((suggestion, index) => {
+                const { card, buttons } = cards[index];
+                card.classList.toggle("suggestion-accepted", suggestion.accepted === true);
+                card.classList.toggle("suggestion-rejected", suggestion.accepted === false);
+                buttons.true.setAttribute("aria-pressed", String(suggestion.accepted === true));
+                buttons.false.setAttribute("aria-pressed", String(suggestion.accepted === false));
+            });
+
+            const accepted = revision.suggestions.filter((suggestion) => suggestion.accepted === true).length;
+            const rejected = revision.suggestions.filter((suggestion) => suggestion.accepted === false).length;
+            const open = revision.suggestions.length - accepted - rejected;
+            summaryScore.textContent = matchSummary(revision);
+            summaryScore.hidden = summaryScore.textContent === "";
+            summaryCounts.textContent = `${accepted} accepted, ${rejected} rejected, ${open} to review`;
+
+            // The export falls back to the original resume until a suggestion is accepted.
+            downloadNote.textContent = accepted === 0
+                ? "No suggestions are accepted yet, so a download contains your original resume."
+                : `The download includes your ${accepted} accepted ${accepted === 1 ? "suggestion" : "suggestions"}.`;
+            onRevision?.(revision);
+        }
+
+        applyRevision(revision);
     }
 
     generate.addEventListener("click", async () => {
-        const revision = await runRevisionAction(
-            () => api.createRevision(analysisId),
-            "Generating rewrite suggestions...",
-            "Rewrite suggestions are ready.",
-            "Suggestions are unavailable right now. Your ATS score is still valid. Try again.",
-        );
+        const revision = await runRevisionAction({
+            action: () => api.createRevision(analysisId),
+            status: generateStatus,
+            pending: progressElement("Generating rewrite suggestions...",
+                "This can take up to about 20 seconds."),
+            success: "Rewrite suggestions are ready.",
+            fallback: "Suggestions are unavailable right now. Your ATS score is still valid. Try again.",
+            trigger: generate,
+        });
         if (revision) {
             generate.remove();
             disclosure.remove();
             renderRevision(revision);
+            // The focused button is gone, so move focus to the new summary.
+            review.querySelector(".revision-summary")?.focus();
         }
     });
 
-    panel.append(disclosure, generate, status, review);
+    panel.append(heading, disclosure, generate, generateStatus, review);
     return panel;
 }
