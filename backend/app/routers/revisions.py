@@ -1,4 +1,4 @@
-"""Reviser: FR-16, FR-17, FR-19."""
+"""Reviser: FR-16, FR-17, FR-19, FR-20."""
 
 from typing import Annotated, Any
 
@@ -18,6 +18,14 @@ router = APIRouter(
 
 Db = Annotated[psycopg.Connection, Depends(get_db)]
 SemanticModel = Annotated[Any | None, Depends(semantic_scorer.get_model)]
+
+
+@router.get("/{revision_id}", response_model=RevisionOut)
+def get_revision(revision_id: int, user: CurrentUser, conn: Db):
+    revision = RevisionRepository(conn).get(user["id"], revision_id)
+    if revision is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Revision not found.")
+    return revision
 
 
 @router.patch("/{revision_id}", response_model=RevisionOut)

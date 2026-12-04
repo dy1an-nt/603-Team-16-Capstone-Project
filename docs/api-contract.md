@@ -213,6 +213,47 @@ GET /resumes/12
 
 Errors: `404`.
 
+### GET /resumes/{id}/analyses (FR-20)
+
+Lists the analyses of one resume, newest first. Summaries only: open one with
+`GET /analyses/{id}`. `job_title` comes from the extracted job description and
+is `null` for an ATS-only analysis. `latest_revision_id` is the newest
+revision made from that analysis, or `null` if there is none. Open it with
+`GET /revisions/{id}`.
+
+```http
+GET /resumes/12/analyses
+```
+
+`200 OK`
+
+```json
+[
+  {
+    "id": 31,
+    "created_at": "2026-10-14T18:07:22Z",
+    "ats_score": 85,
+    "match_score": 33,
+    "has_job_description": true,
+    "job_title": "Junior Backend Engineer",
+    "latest_revision_id": 44
+  },
+  {
+    "id": 30,
+    "created_at": "2026-10-14T18:06:02Z",
+    "ats_score": 85,
+    "match_score": null,
+    "has_job_description": false,
+    "job_title": null,
+    "latest_revision_id": null
+  }
+]
+```
+
+An empty list when the resume has no analyses.
+
+Errors: `404` resume not found or not the user's.
+
 ### DELETE /resumes/{id} (FR-20)
 
 Deletes the resume and, by cascade, its job descriptions, analyses, and revisions.
@@ -391,6 +432,19 @@ Errors: `404` revision not found, `400` an `index` outside the suggestions
 list, `422` empty `decisions` or the same `index` listed twice, `502` the
 semantic model is not loaded for a match re-score. Nothing is saved on `502`.
 
+### GET /revisions/{id} (FR-20)
+
+Returns a saved revision with its accept and reject decisions, so a past
+review can be reopened.
+
+```http
+GET /revisions/44
+```
+
+`200 OK`, same shape as the `PATCH /revisions/{id}` response.
+
+Errors: `404` revision not found or not the user's.
+
 ### GET /revisions/{id}/export (FR-19)
 
 Downloads the revised resume. `fmt` is `txt` (default), `docx` or `pdf`. Uses
@@ -434,9 +488,9 @@ before building on a different reading.
 - `POST /analyses` always stores the pasted text as a new `job_descriptions`
   row tied to that resume. There is no endpoint to list or reuse saved job
   descriptions.
-- There is no `GET /analyses` list endpoint, since report section 8 does not
-  have one. History (FR-20) lists resumes. Listing past analyses per resume
-  needs a new endpoint and a team decision.
+- There is no `GET /analyses` endpoint that lists every analysis. History
+  (FR-20) lists resumes, then each resume's analyses with
+  `GET /resumes/{id}/analyses`.
 - Re-scoring (FR-17) recomputes only the match score, because `revisions`
   stores only `new_match_score`. A before and after ATS score would need a
   schema change.

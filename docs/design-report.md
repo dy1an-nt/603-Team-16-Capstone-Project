@@ -278,8 +278,10 @@ All child records cascade on delete, which satisfies FR-3 and NFR-14.
 | GET | /resumes, /resumes/{id} | List or view saved resumes | FR-20 |
 | DELETE | /resumes/{id} | Delete a resume | FR-20 |
 | POST | /analyses | Score a resume, optionally against a job description | FR-9 to FR-13 |
+| GET | /resumes/{id}/analyses | List a resume's past analyses | FR-20 |
 | GET | /analyses/{id} | View a past analysis | FR-20 |
 | POST | /analyses/{id}/revisions | Generate suggestions | FR-14, FR-15, FR-18 |
+| GET | /revisions/{id} | View a saved revision and its decisions | FR-20 |
 | PATCH | /revisions/{id} | Accept or reject suggestions and re-score | FR-16, FR-17 |
 | GET | /revisions/{id}/export | Download as TXT or DOCX | FR-19 |
 

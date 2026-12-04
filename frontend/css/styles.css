@@ -125,6 +125,10 @@ a.button:hover { filter: brightness(.93); }
 .history-name { font-weight: 600; overflow-wrap: anywhere; }
 .history-date { display: block; font-size: .9rem; }
 .history-actions { display: flex; gap: 8px; }
+.history-analyses { flex-basis: 100%; font-size: .9rem; }
+.history-analyses ul { list-style: none; margin: 0; padding: 0 0 0 16px; border-left: 2px solid var(--border); }
+.history-analysis { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 4px 0; overflow-wrap: anywhere; }
+.history-analysis button { padding: 4px 12px; font-size: .85rem; }
 #results:not([hidden]) + #results-empty { display: none; }
 .site-footer #api-status { margin-left: 12px; }
 

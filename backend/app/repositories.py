@@ -187,6 +187,27 @@ class AnalysisRepository:
             row["keywords"] = None
         return row
 
+    def list_for_resume(self, user_id: int, resume_id: int) -> list[dict] | None:
+        """Newest first, shaped like schemas.AnalysisSummary. Returns None if the
+        resume is not this user's, so the caller can tell that from an empty list."""
+        owned = self.conn.execute(
+            "SELECT 1 FROM resumes WHERE id = %s AND user_id = %s", (resume_id, user_id)
+        ).fetchone()
+        if owned is None:
+            return None
+        return self.conn.execute(
+            "SELECT a.id, a.created_at, a.ats_score, a.match_score,"
+            " a.job_description_id IS NOT NULL AS has_job_description,"
+            " NULLIF(j.extracted ->> 'job_title', '') AS job_title,"
+            " (SELECT v.id FROM revisions v WHERE v.analysis_id = a.id"
+            "  ORDER BY v.created_at DESC, v.id DESC LIMIT 1) AS latest_revision_id"
+            " FROM analyses a"
+            " LEFT JOIN job_descriptions j ON j.id = a.job_description_id"
+            " WHERE a.resume_id = %s"
+            " ORDER BY a.created_at DESC, a.id DESC",
+            (resume_id,),
+        ).fetchall()
+
 
 class RevisionRepository:
     def __init__(self, conn: psycopg.Connection):
