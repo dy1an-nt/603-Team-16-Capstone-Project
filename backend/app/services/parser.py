@@ -452,6 +452,76 @@ def convert_docx_to_pdf(data: bytes) -> bytes | None:
         return pdf_path.read_bytes()
 
 
+def _num_pr(paragraph):
+    """The paragraph's list setting, set directly or through its style chain."""
+
+    p_pr = paragraph._p.pPr
+    if p_pr is not None and p_pr.numPr is not None:
+        return p_pr.numPr
+    style = paragraph.style
+    seen = set()
+    # A damaged file can base a style on itself, so stop at a repeat.
+    while style is not None and style.style_id not in seen:
+        seen.add(style.style_id)
+        style_p_pr = style.element.pPr
+        if style_p_pr is not None and style_p_pr.numPr is not None:
+            return style_p_pr.numPr
+        style = style.base_style
+    return None
+
+
+def _is_bullet_item(paragraph, numbering) -> bool:
+    """True for a paragraph in a Word bulleted list.
+
+    paragraph.text leaves out the list marker, because Word draws it from the
+    numbering definitions. Numbered lists are not bullets and stay as is.
+    """
+
+    num_pr = _num_pr(paragraph)
+    if num_pr is None or numbering is None or num_pr.numId is None:
+        return False
+    num_id = num_pr.numId.val
+    # numId 0 turns off a list the style would otherwise apply.
+    if not num_id:
+        return False
+    level = num_pr.ilvl.val if num_pr.ilvl is not None else 0
+    abstract_ids = numbering.xpath(
+        f'w:num[@w:numId="{num_id}"]/w:abstractNumId/@w:val'
+    )
+    if not abstract_ids:
+        return False
+    formats = numbering.xpath(
+        f'w:abstractNum[@w:abstractNumId="{abstract_ids[0]}"]'
+        f'/w:lvl[@w:ilvl="{level}"]/w:numFmt/@w:val'
+    )
+    return bool(formats) and formats[0] == "bullet"
+
+
+def _docx_paragraph_lines(document) -> list[str]:
+    """Paragraph text, with a bullet character on Word list bullets (FR-8)."""
+
+    try:
+        numbering = document.part.numbering_part.element
+    except (KeyError, NotImplementedError):
+        numbering = None
+
+    lines = []
+    for paragraph in document.paragraphs:
+        text = paragraph.text
+        stripped = text.lstrip()
+        # Some people type their own marker inside a list. Keep just that one.
+        if stripped and stripped[0] not in BULLET_STARTS:
+            try:
+                is_bullet = _is_bullet_item(paragraph, numbering)
+            except Exception:
+                # Markers are cosmetic. Bad numbering must not reject the file.
+                is_bullet = False
+            if is_bullet:
+                text = f"\u2022 {stripped}"
+        lines.append(text)
+    return lines
+
+
 def _docx_metadata(document) -> dict:
     """Structural checks python-docx can do without LibreOffice."""
 
@@ -532,7 +602,7 @@ def extract_document(data: bytes, filename: str) -> tuple[str, dict]:
 
             document = Document(io.BytesIO(data))
 
-            parts = [paragraph.text for paragraph in document.paragraphs]
+            parts = _docx_paragraph_lines(document)
 
             for table in document.tables:
                 for row in table.rows:

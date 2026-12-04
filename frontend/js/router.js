@@ -44,7 +44,7 @@ function showRoute() {
   // Move focus to the new page's heading so screen readers announce the change.
   if (shownRoute !== null && shownRoute !== route) {
     window.scrollTo(0, 0);
-    document.querySelector(`[data-page="${route}"] h2`)?.focus({ preventScroll: true });
+    document.querySelector(`[data-page="${route}"] :is(h1, h2)`)?.focus({ preventScroll: true });
   }
   shownRoute = route;
 }

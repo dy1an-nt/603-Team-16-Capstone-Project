@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Resume Reviewer</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
@@ -24,7 +25,7 @@
   <main>
     <!-- Each data-page section is one page. router.js shows one at a time. -->
     <section id="landing" data-page="home" aria-labelledby="landing-title" hidden>
-      <h2 id="landing-title" tabindex="-1">Check your resume before a hiring system does.</h2>
+      <h1 id="landing-title" tabindex="-1">Check your resume before a hiring system does.</h1>
       <p class="landing-lede">Upload a PDF or Word (.docx) resume. See the text an applicant tracking system pulls out of it, a score for its format, and how well it fits a job you paste in.</p>
       <a class="button" id="get-started" href="#/account">Get started</a>
       <p class="landing-privacy muted">Scoring runs on our server. Your resume goes to an AI service only when you ask for rewrites, and then only its summary, experience, and projects. Delete your account and everything in it at any time.</p>
@@ -87,7 +88,7 @@
     <div class="card" id="upload">
       <p class="eyebrow">STEP 1</p>
       <h2 id="upload-title" tabindex="-1">Upload your resume</h2>
-      <p class="muted" id="upload-help">Choose a PDF or DOCX. The server checks the file type and size before parsing.</p>
+      <p class="muted" id="upload-help">Choose a PDF (.pdf) or Word (.docx) file. Use one with selectable text: a scanned image of a resume cannot be read.</p>
       <form id="upload-form">
         <label for="resume-file">Resume file</label>
         <input type="file" id="resume-file" accept=".pdf,.docx" aria-describedby="upload-help" required>
@@ -148,7 +149,8 @@
 
   <footer class="site-footer">
     <a href="privacy.html">Privacy Policy</a>
-    <span id="api-status" class="muted member-only">Checking API...</span>
+    <!-- Empty unless the health check fails. Not hidden, so screen readers announce the text app.js adds. -->
+    <span id="api-status" class="error-message" role="status"></span>
   </footer>
 
   <script src="js/api.js"></script>

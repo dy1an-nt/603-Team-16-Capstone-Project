@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 from docx import Document
+from docx.enum.style import WD_STYLE_TYPE
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 
@@ -282,6 +283,109 @@ def test_docx_upload_survives_bad_column_setting(monkeypatch):
     text, _ = parser.extract_document(buffer.getvalue(), "resume.docx")
 
     assert "Jane Doe" in text
+
+
+def list_docx(turn_off_second_bullet: bool = False) -> bytes:
+    document = Document()
+    document.add_paragraph("Experience")
+    document.add_paragraph("Software Intern | Acme Corp | 2023 - 2024")
+    document.add_paragraph("Built a REST API in Python", style="List Bullet")
+    second = document.add_paragraph("Cut test time by 40%", style="List Bullet")
+    document.add_paragraph("Ranked first of 30 teams", style="List Number")
+    if turn_off_second_bullet:
+        # A direct numId of 0 removes the list the style applies.
+        num_pr = second._p.get_or_add_pPr().get_or_add_numPr()
+        num_pr.get_or_add_numId().val = 0
+    buffer = BytesIO()
+    document.save(buffer)
+    return buffer.getvalue()
+
+
+def test_docx_list_bullets_keep_a_bullet_marker(monkeypatch):
+    monkeypatch.setattr(parser, "convert_docx_to_pdf", lambda _: None)
+
+    text, metadata = parser.extract_document(list_docx(), "resume.docx")
+
+    assert text.splitlines() == [
+        "Experience",
+        "Software Intern | Acme Corp | 2023 - 2024",
+        "• Built a REST API in Python",
+        "• Cut test time by 40%",
+        "Ranked first of 30 teams",
+    ]
+    assert metadata["has_unusual_symbols"] is False
+
+
+def test_docx_list_turned_off_on_a_paragraph_gets_no_bullet(monkeypatch):
+    monkeypatch.setattr(parser, "convert_docx_to_pdf", lambda _: None)
+
+    text, _ = parser.extract_document(
+        list_docx(turn_off_second_bullet=True), "resume.docx"
+    )
+
+    assert "• Built a REST API in Python" in text.splitlines()
+    assert "Cut test time by 40%" in text.splitlines()
+
+
+def test_docx_list_item_with_typed_marker_gets_no_second_marker(monkeypatch):
+    monkeypatch.setattr(parser, "convert_docx_to_pdf", lambda _: None)
+    document = Document()
+    document.add_paragraph("- Built a REST API", style="List Bullet")
+    buffer = BytesIO()
+    document.save(buffer)
+
+    text, _ = parser.extract_document(buffer.getvalue(), "resume.docx")
+
+    assert text == "- Built a REST API"
+
+
+def test_docx_style_based_on_itself_does_not_hang(monkeypatch):
+    monkeypatch.setattr(parser, "convert_docx_to_pdf", lambda _: None)
+    document = Document()
+    style = document.styles.add_style("Looped", WD_STYLE_TYPE.PARAGRAPH)
+    based_on = OxmlElement("w:basedOn")
+    based_on.set(qn("w:val"), style.style_id)
+    style.element.append(based_on)
+    document.add_paragraph("Built a REST API", style="Looped")
+    buffer = BytesIO()
+    document.save(buffer)
+
+    text, _ = parser.extract_document(buffer.getvalue(), "resume.docx")
+
+    assert text == "Built a REST API"
+
+
+def test_docx_bad_list_numbering_still_parses(monkeypatch):
+    monkeypatch.setattr(parser, "convert_docx_to_pdf", lambda _: None)
+    document = Document()
+    paragraph = document.add_paragraph("Built a REST API", style="List Bullet")
+    num_id = paragraph._p.get_or_add_pPr().get_or_add_numPr().get_or_add_numId()
+    num_id.set(qn("w:val"), "x")
+    buffer = BytesIO()
+    document.save(buffer)
+
+    text, _ = parser.extract_document(buffer.getvalue(), "resume.docx")
+
+    assert text == "Built a REST API"
+
+
+def test_docx_bullet_markers_do_not_change_ats_score(monkeypatch):
+    monkeypatch.setattr(parser, "convert_docx_to_pdf", lambda _: None)
+
+    text, metadata = parser.extract_document(list_docx(), "resume.docx")
+    plain = text.replace("• ", "")
+
+    assert ats_scorer.score(parser.split_sections(text), metadata) == (
+        ats_scorer.score(parser.split_sections(plain), metadata)
+    )
+
+
+def test_docx_without_lists_has_no_bullets(monkeypatch):
+    monkeypatch.setattr(parser, "convert_docx_to_pdf", lambda _: None)
+
+    text, _ = parser.extract_document(simple_docx(), "resume.docx")
+
+    assert "•" not in text
 
 
 FIXTURES = Path(__file__).parent / "fixtures"

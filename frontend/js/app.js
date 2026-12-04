@@ -1,8 +1,8 @@
-const statusEl = document.getElementById("api-status");
-
-api.health()
-  .then(() => { statusEl.textContent = "API connected"; })
-  .catch(() => { statusEl.textContent = "API offline. Start the backend on port 8000."; });
+// Says nothing while the server answers. Speaks up only when it cannot be reached.
+api.health().catch(() => {
+  const statusEl = document.getElementById("api-status");
+  statusEl.textContent = "We can't reach the server right now. Check your connection and reload the page.";
+});
 
 // ---------- Account (FR-1 to FR-3) ----------
 const authForm = document.getElementById("auth-form");
