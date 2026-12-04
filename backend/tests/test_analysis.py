@@ -468,7 +468,7 @@ def test_create_revision_returns_flagged_suggestions(client):
     first, second = body["suggestions"]
     assert first["flagged"] is False and first["accepted"] is None
     assert second["flagged"] is True
-    assert "new skill: Docker" in second["flag_reasons"]
+    assert "Adds a skill not in your resume: Docker." in second["flag_reasons"]
     assert body["original_match_score"] == 43
     assert body["new_match_score"] is None
     assert body["revised_text"] is None
