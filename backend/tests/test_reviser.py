@@ -60,8 +60,8 @@ def test_prepare_flags_new_skill_and_number():
     )
 
     assert out[0].flagged is True
-    assert "new skill: Docker" in out[0].flag_reasons
-    assert "new number: 12" in out[0].flag_reasons
+    assert "Adds a skill not in your resume: Docker." in out[0].flag_reasons
+    assert "Adds a number not in your resume: 12." in out[0].flag_reasons
 
 
 def test_prepare_drops_unusable_suggestions():
