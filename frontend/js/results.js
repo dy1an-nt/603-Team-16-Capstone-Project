@@ -497,6 +497,16 @@ function createRevisionPanel(analysisId, onRevision, { saved = null, note = "" }
         downloadSection.append(revisionElement("h4", "Download your resume"), downloadNote, downloads, downloadStatus);
         review.append(downloadSection);
 
+        const nextSection = revisionElement("div", "", "revision-downloads");
+        const nextNote = revisionElement("p", "Your scores and decisions are saved. Reopen them any time from ", "muted");
+        const historyLink = revisionElement("a", "History");
+        historyLink.href = "#/history";
+        nextNote.append(historyLink, ".");
+        const startOver = revisionElement("a", "Check another resume", "button");
+        startOver.href = "#/upload";
+        nextSection.append(revisionElement("h4", "Done with this resume?"), nextNote, startOver);
+        review.append(nextSection);
+
         // Bulk actions send every changed decision in one request.
         for (const [button, accepted] of [[acceptAll, true], [rejectAll, false]]) {
             button.addEventListener("click", async () => {
