@@ -113,7 +113,7 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .site-nav a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-weight: 600; text-decoration: none; }
 .site-nav a:hover { color: var(--text); background: #e2e8f0; }
 .site-nav a[aria-current="page"] { color: #1c4c9e; background: #e8effb; }
-.step-num { display: inline-grid; place-items: center; width: 1.4em; height: 1.4em; border-radius: 50%; border: 1.5px solid currentColor; font-size: .75rem; }
+.step-num { display: inline-grid; place-items: center; width: 1.4em; height: 1.4em; border-radius: 50%; border: 1.5px solid currentColor; font-size: .75rem; line-height: 1; font-variant-numeric: tabular-nums; }
 [data-page] :is(h1, h2):focus { outline: none; }
 a.button { display: inline-block; background: var(--accent); color: #fff; border-radius: var(--radius); padding: 10px 20px; font-weight: 600; text-decoration: none; }
 a.button:hover { filter: brightness(.93); }
