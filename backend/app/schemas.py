@@ -3,6 +3,7 @@
 docs/api-contract.md shows an example request and response for each endpoint.
 """
 
+import re
 from datetime import datetime
 from typing import Annotated, Literal
 
@@ -171,3 +172,25 @@ class RevisionOut(BaseModel):
 
 
 ExportFormat = Literal["txt", "docx", "pdf"]
+
+Phone = Annotated[str, StringConstraints(strip_whitespace=True, max_length=25)]
+
+
+class ExportRequest(BaseModel):
+    """A download with contact details the resume text lacks. They go into the
+    file only and are never stored, and they travel in the body, not the URL."""
+
+    fmt: ExportFormat = "txt"
+    email: EmailStr | None = None
+    phone: Phone | None = None
+
+    @field_validator("phone")
+    @classmethod
+    def phone_shape(cls, v: str | None) -> str | None:
+        # Digits with the usual separators, e.g. "(555) 019-4420" or "+1 555.019.4420",
+        # in the digit range the ATS contact rule accepts (ats_scorer._is_phone).
+        if v and not (
+            re.fullmatch(r"\+?[0-9 ().-]+", v) and 10 <= sum(c.isdigit() for c in v) <= 15
+        ):
+            raise ValueError("Enter a phone number with 10 to 15 digits, including the area code.")
+        return v or None

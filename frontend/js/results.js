@@ -98,7 +98,7 @@ function displayAnalysis(analysis, { revision = null, revisionNote = "" } = {}) 
 
     resultsBody.append(createRevisionPanel(analysis.id, (updated) => {
         updateMatchTile(matchTile, updated);
-    }, { saved: revision, note: revisionNote }));
+    }, { saved: revision, note: revisionNote, issueRules: analysis.issues.map((issue) => issue.rule) }));
     resultsSection.hidden = false;
 }
 
@@ -310,7 +310,8 @@ function statusLine(className) {
 }
 
 // `saved` reopens an existing revision, drawn as it looked after it was generated.
-function createRevisionPanel(analysisId, onRevision, { saved = null, note = "" } = {}) {
+// `issueRules` are the analysis's ATS issue rules. The download fixes some of them.
+function createRevisionPanel(analysisId, onRevision, { saved = null, note = "", issueRules = [] } = {}) {
     const panel = revisionElement("section", "", "revision-panel");
     const heading = revisionElement("h3", "Rewrite suggestions");
     const disclosure = revisionElement("p",
@@ -479,11 +480,52 @@ function createRevisionPanel(analysisId, onRevision, { saved = null, note = "" }
         const downloadNote = revisionElement("p", "", "muted");
         const downloads = revisionElement("div", "", "revision-actions");
         const downloadStatus = statusLine("revision-status");
+
+        // The resume text has no email or phone an ATS can read, so offer to add them.
+        // They go into the download only and are not saved.
+        const contactInputs = {};
+        const contactSection = revisionElement("div", "", "revision-contact");
+        if (issueRules.includes("missing_contact_info")) {
+            contactSection.append(revisionElement("p",
+                "Your resume has no email or phone number an ATS can read. Add them to your download (not saved):",
+                "muted"));
+            for (const [key, label, type, autocomplete] of [
+                ["email", "Email", "email", "email"],
+                ["phone", "Phone (with area code)", "tel", "tel"],
+            ]) {
+                const field = revisionElement("p", "", "contact-field");
+                const input = document.createElement("input");
+                input.type = type;
+                input.id = `revision-contact-${key}`;
+                input.autocomplete = autocomplete;
+                const fieldLabel = revisionElement("label", label);
+                fieldLabel.htmlFor = input.id;
+                field.append(fieldLabel, input);
+                contactSection.append(field);
+                contactInputs[key] = input;
+            }
+        }
+        const fixedRules = [
+            ["mixed_date_formats", "one date format"],
+            ["unusual_symbols", "plain characters in place of unusual symbols"],
+        ].filter(([rule]) => issueRules.includes(rule)).map(([, text]) => text);
+        const fixesNote = fixedRules.length
+            ? revisionElement("p", `Your download also uses ${fixedRules.join(" and ")}.`, "muted")
+            : null;
+
+        function contactDetails() {
+            const contact = {};
+            for (const [key, input] of Object.entries(contactInputs)) {
+                if (input.value.trim()) contact[key] = input.value.trim();
+            }
+            return contact;
+        }
+
         for (const format of ["txt", "docx", "pdf"]) {
             const button = revisionButton(`Download .${format}`);
             button.addEventListener("click", async () => {
                 const file = await runRevisionAction({
-                    action: () => api.exportRevision(revision.id, format),
+                    action: () => api.exportRevision(revision.id, format, contactDetails()),
                     status: downloadStatus,
                     pending: `Preparing .${format} download...`,
                     success: `Your .${format} download has started.`,
@@ -502,7 +544,10 @@ function createRevisionPanel(analysisId, onRevision, { saved = null, note = "" }
             });
             downloads.append(button);
         }
-        downloadSection.append(revisionElement("h4", "Download your resume"), downloadNote, downloads, downloadStatus);
+        downloadSection.append(revisionElement("h4", "Download your resume"), downloadNote);
+        if (fixesNote) downloadSection.append(fixesNote);
+        if (contactSection.childElementCount) downloadSection.append(contactSection);
+        downloadSection.append(downloads, downloadStatus);
         review.append(downloadSection);
 
         const nextSection = revisionElement("div", "", "revision-downloads");

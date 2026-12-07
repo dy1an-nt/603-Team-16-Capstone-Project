@@ -7,7 +7,13 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from app.db import get_db
 from app.repositories import AnalysisRepository, ResumeRepository, RevisionRepository
-from app.schemas import ExportFormat, JobRequirements, RevisionOut, RevisionUpdate
+from app.schemas import (
+    ExportFormat,
+    ExportRequest,
+    JobRequirements,
+    RevisionOut,
+    RevisionUpdate,
+)
 from app.security import CurrentUser, get_current_user
 from app.services import exporter, match_scorer, reviser, semantic_scorer
 
@@ -73,6 +79,19 @@ def update_revision(
 
 @router.get("/{revision_id}/export")
 def export_revision(revision_id: int, user: CurrentUser, conn: Db, fmt: ExportFormat = "txt"):
+    return _export(revision_id, user, conn, ExportRequest(fmt=fmt))
+
+
+# POST so contact details travel in the body, never in a URL or a log line.
+@router.post("/{revision_id}/export")
+def export_revision_with_contact(
+    revision_id: int, body: ExportRequest, user: CurrentUser, conn: Db
+):
+    return _export(revision_id, user, conn, body)
+
+
+def _export(revision_id: int, user: dict, conn: psycopg.Connection, request: ExportRequest):
+    fmt = request.fmt
     revision = RevisionRepository(conn).get(user["id"], revision_id)
     if revision is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Revision not found.")
@@ -87,6 +106,7 @@ def export_revision(revision_id: int, user: CurrentUser, conn: Db, fmt: ExportFo
     if text is None:
         text = resume["raw_text"]
 
+    text = exporter.prepare(text, request.email, request.phone)
     try:
         content = exporter.build(text, fmt)
     except exporter.ExportUnavailable as exc:

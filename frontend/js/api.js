@@ -14,7 +14,8 @@ function clearSession() {
 function errorMessage(body, status) {
   const detail = body?.detail;
   // FastAPI's own 422 validation errors return a list. Every other error is a string.
-  if (Array.isArray(detail)) return detail[0]?.msg || `Request failed: ${status}`;
+  // A custom validator's message starts with "Value error, ".
+  if (Array.isArray(detail)) return detail[0]?.msg?.replace(/^Value error, /, "") || `Request failed: ${status}`;
   return detail || `Request failed: ${status}`;
 }
 
@@ -117,6 +118,11 @@ const api = {
       body: JSON.stringify({ decisions }),
     }),
   getRevision: (id) => apiRequest(`/revisions/${id}`),
-  exportRevision: (id, format) =>
-    apiRequest(`/revisions/${id}/export?fmt=${format}`, {}, "blob"),
+  // POST, so contact details travel in the body and never in the URL.
+  exportRevision: (id, format, contact = {}) =>
+    apiRequest(`/revisions/${id}/export`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fmt: format, ...contact }),
+    }, "blob"),
 };
