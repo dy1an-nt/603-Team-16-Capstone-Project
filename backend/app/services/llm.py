@@ -24,7 +24,8 @@ Return JSON with keys: job_title, required_skills, preferred_skills, responsibil
 Skills are concrete terms a resume would name: languages, frameworks, tools, platforms,
 and technical areas. Write each in 1 to 3 words, as the posting words it
 (e.g. "Python", "REST APIs", "code review").
-Do not list soft skills, personality traits, degrees, or years of experience as skills.
+Do not list soft skills, personality traits, degrees, or years of experience as skills
+(not "teamwork", "leadership", "communication", or "problem solving").
 List a skill once: in required_skills if the posting requires it, else in preferred_skills."""
 
 REVISE_SYSTEM_PROMPT = """You rewrite resume bullets to better match a job.

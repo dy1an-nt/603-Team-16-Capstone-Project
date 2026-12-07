@@ -292,11 +292,12 @@ def test_match_counts_hyphen_and_space_as_the_same():
 
 def test_match_plural_rule_keeps_acronyms_and_short_terms_exact():
     report = match_scorer.keyword_report(
-        "B.S. in CS. Wrote services in Golang. Deployed with Postgres.",
-        ["CSS", "Go", "Postgres"],
+        "B.S. in CS. Wrote services in Golang. Deployed with Postgres. Cut the release "
+        "window to a day. Fine-tuned two LLMs.",
+        ["CSS", "Go", "Postgres", "Windows", "LLM"],
     )
-    assert report.matched == ["Postgres"]
-    assert report.missing == ["CSS", "Go"]
+    assert report.matched == ["Postgres", "LLM"]
+    assert report.missing == ["CSS", "Go", "Windows"]
 
 
 def test_grounding_flags_invented_content():

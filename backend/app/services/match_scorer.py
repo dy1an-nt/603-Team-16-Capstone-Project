@@ -33,12 +33,15 @@ def _term_pattern(term: str) -> str:
     a space count as the same, so "problem solving" matches "problem-solving"."""
     t = normalize(term)
     last = term.strip().split()[-1] if term.strip() else ""
-    # All-caps acronyms keep their s: "CSS" must not shrink to "CS".
+    # Only a lowercase word ("pipelines") or an acronym plural ("APIs") drops
+    # its s. Names keep it: "Windows" is not "window", and "CSS" is not "CS".
     # t is checked too, since a synonym may have replaced it ("postgres").
-    if len(last) >= 4 and last.endswith("s") and t.endswith("s") and not last.isupper():
+    plural = last.islower() or (len(last) > 1 and last[-2].isupper())
+    if len(last) >= 4 and last.endswith("s") and t.endswith("s") and plural and not last.isupper():
         t = t[:-1]
-    # Short terms get no ending, so "Go" does not match "goes".
-    ending = "(?:s|es)?" if len(t) >= 3 else ""
+    # Short terms get no ending, so "Go" does not match "goes". An acronym
+    # takes only "s" ("LLMs").
+    ending = "" if len(t) < 3 else "s?" if last.isupper() else "(?:s|es)?"
     body = "[ -]".join(re.escape(part) for part in re.split(r"[ -]", t))
     return rf"(?<![a-z0-9]){body}{ending}(?![a-z0-9])"
 
