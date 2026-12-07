@@ -266,6 +266,14 @@ resumeStateObserver.observe(document.getElementById("parsed-resume"), {
 
 updateAnalysisControls();
 
+// Starts step 1 with nothing on screen. The resume, analyses and rewrites stay saved in History.
+function startNewResume() {
+    clearParsedResume();
+    updateUploadControls();
+    updateAnalysisControls();
+    goTo("upload");
+}
+
 
 //run analysis using the currently uploaded resume
 document.getElementById("analyze-btn").addEventListener("click", () => {
@@ -504,6 +512,10 @@ function createRevisionPanel(analysisId, onRevision, { saved = null, note = "" }
         nextNote.append(historyLink, ".");
         const startOver = revisionElement("a", "Check another resume", "button");
         startOver.href = "#/upload";
+        startOver.addEventListener("click", (event) => {
+            event.preventDefault();
+            startNewResume();
+        });
         nextSection.append(revisionElement("h4", "Done with this resume?"), nextNote, startOver);
         review.append(nextSection);
 
