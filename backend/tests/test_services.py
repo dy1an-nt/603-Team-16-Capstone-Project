@@ -276,6 +276,30 @@ def test_match_score_uses_synonyms():
     assert score == 53
 
 
+def test_match_counts_plural_and_singular_as_the_same_term():
+    resume = "Built a REST API and a data pipeline. Led code reviews."
+    report = match_scorer.keyword_report(resume, ["REST APIs", "data pipelines", "code review"])
+    assert report.matched == ["REST APIs", "data pipelines", "code review"]
+
+
+def test_match_counts_hyphen_and_space_as_the_same():
+    report = match_scorer.keyword_report(
+        "Strong problem-solving skills. Built real time dashboards.",
+        ["problem solving", "real-time"],
+    )
+    assert report.matched == ["problem solving", "real-time"]
+
+
+def test_match_plural_rule_keeps_acronyms_and_short_terms_exact():
+    report = match_scorer.keyword_report(
+        "B.S. in CS. Wrote services in Golang. Deployed with Postgres. Cut the release "
+        "window to a day. Fine-tuned two LLMs.",
+        ["CSS", "Go", "Postgres", "Windows", "LLM"],
+    )
+    assert report.matched == ["Postgres", "LLM"]
+    assert report.missing == ["CSS", "Go", "Windows"]
+
+
 def test_grounding_flags_invented_content():
     suggestion = Suggestion(
         section="experience",

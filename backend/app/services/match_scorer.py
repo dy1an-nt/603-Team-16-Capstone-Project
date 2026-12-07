@@ -27,8 +27,27 @@ def normalize(term: str) -> str:
     return SYNONYMS.get(t, t)
 
 
+def _term_pattern(term: str) -> str:
+    """A plural and its singular count as the same term, so "REST APIs"
+    matches "REST API" and "code review" matches "code reviews". A hyphen and
+    a space count as the same, so "problem solving" matches "problem-solving"."""
+    t = normalize(term)
+    last = term.strip().split()[-1] if term.strip() else ""
+    # Only a lowercase word ("pipelines") or an acronym plural ("APIs") drops
+    # its s. Names keep it: "Windows" is not "window", and "CSS" is not "CS".
+    # t is checked too, since a synonym may have replaced it ("postgres").
+    plural = last.islower() or (len(last) > 1 and last[-2].isupper())
+    if len(last) >= 4 and last.endswith("s") and t.endswith("s") and plural and not last.isupper():
+        t = t[:-1]
+    # Short terms get no ending, so "Go" does not match "goes". An acronym
+    # takes only "s" ("LLMs").
+    ending = "" if len(t) < 3 else "s?" if last.isupper() else "(?:s|es)?"
+    body = "[ -]".join(re.escape(part) for part in re.split(r"[ -]", t))
+    return rf"(?<![a-z0-9]){body}{ending}(?![a-z0-9])"
+
+
 def contains(text: str, term: str) -> bool:
-    return re.search(rf"(?<![a-z0-9]){re.escape(normalize(term))}(?![a-z0-9])", text) is not None
+    return re.search(_term_pattern(term), text) is not None
 
 
 def keyword_report(resume_text: str, skills: list[str]) -> KeywordReport:
