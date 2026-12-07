@@ -244,3 +244,16 @@ def test_prepare_clears_three_ats_issues():
     rules = {issue.rule for issue in issues}
 
     assert not rules & {"missing_contact_info", "mixed_date_formats", "unusual_symbols"}
+
+
+def test_unify_dates_leaves_full_dates_alone_but_keeps_ranges():
+    text = "June 2025 - July 2025\nCertified 12/10/2024, renewed 2019-12-05\nTA 09/2024-06/2025"
+
+    assert exporter.unify_dates(text) == (
+        "June 2025 - July 2025\nCertified 12/10/2024, renewed 2019-12-05\n"
+        "TA September 2024-June 2025"
+    )
+
+
+def test_clean_symbols_keeps_words_apart_when_an_icon_separated_them():
+    assert exporter.clean_symbols("JavaPythonGo") == "Java Python Go"

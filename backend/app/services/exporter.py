@@ -32,6 +32,9 @@ _BULLET = re.compile(r"^\s*[\u2022\u25aa\u25cf\u25e6\u2013*-]\s+(?P<text>\S.*)$"
 _PRIVATE_USE = "\ue000-\uf8ff\U000f0000-\U000ffffd\U00100000-\U0010fffd"
 # One at the start of a line is a pasted bullet, e.g. Word's Symbol-font bullet.
 _SYMBOL_BULLET = re.compile(rf"^([ \t]*)[{_PRIVATE_USE}][ \t]*(?=\S)", re.MULTILINE)
+# A glyph between two words stands for a separator, so it becomes a space
+# ("Java\uf0b7Python" is two skills).
+_SYMBOL_BETWEEN = re.compile(rf"(?<=\S)[{_PRIVATE_USE}]+(?=\S)")
 # Any other one, a replacement character, an unmapped PDF glyph, or a control
 # character, with one space before it so "Name \uf02a email" keeps one space.
 _UNUSUAL = re.compile(
@@ -76,6 +79,7 @@ def clean_symbols(text: str) -> str:
     """Swaps pasted symbol-font bullets for "•" and drops other characters the
     ATS unusual-symbols rule flags. Every other character is kept."""
     text = _SYMBOL_BULLET.sub("\\1\u2022 ", text)
+    text = _SYMBOL_BETWEEN.sub(" ", text)
     return _UNUSUAL.sub("", text)
 
 
@@ -94,7 +98,12 @@ def _parse_date(name: str, value: str) -> tuple[int, int]:
 def unify_dates(text: str) -> str:
     """Rewrites every date in the resume's most used format, which clears the
     ATS mixed-date-formats rule. A resume with one format is returned unchanged."""
-    patterns = ats_scorer.MixedDateFormatsRule.DATE_PATTERNS
+    # The ATS patterns, kept off full dates: "10/2024" inside "12/10/2024" or
+    # "2019-12" inside "2019-12-05" is not a month and year.
+    patterns = {
+        name: re.compile(rf"(?<!\d)(?<!\d[/.]){p.pattern}(?![/.]\d|-\d{{1,2}}(?![\d/.]))", p.flags)
+        for name, p in ats_scorer.MixedDateFormatsRule.DATE_PATTERNS.items()
+    }
     counts = {name: len(patterns[name].findall(text)) for name in _DATE_FORMAT_ORDER}
     if sum(1 for count in counts.values() if count) <= 1:
         return text

@@ -15,7 +15,7 @@ from app.schemas import (
     RevisionUpdate,
 )
 from app.security import CurrentUser, get_current_user
-from app.services import exporter, match_scorer, reviser, semantic_scorer
+from app.services import ats_scorer, exporter, match_scorer, reviser, semantic_scorer
 
 # Every route here needs a logged-in user (NFR-8).
 router = APIRouter(
@@ -92,6 +92,12 @@ def export_revision_with_contact(
 
 def _export(revision_id: int, user: dict, conn: psycopg.Connection, request: ExportRequest):
     fmt = request.fmt
+    # The added phone must be one the ATS contact rule can read, or it fixes nothing.
+    if request.phone and not ats_scorer.MissingContactInfoRule.has_phone(request.phone):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Enter a phone number with 10 to 15 digits, including the area code.",
+        )
     revision = RevisionRepository(conn).get(user["id"], revision_id)
     if revision is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Revision not found.")

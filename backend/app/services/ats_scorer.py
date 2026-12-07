@@ -86,14 +86,18 @@ class MissingContactInfoRule:
             for end in range(start + 1, len(tokens) + 1)
         )
 
+    @classmethod
+    def has_phone(cls, text: str) -> bool:
+        """Whether this rule sees a phone number in `text`."""
+        return any(
+            cls._contains_phone(match.group()) for match in cls.PHONE_CANDIDATE.finditer(text)
+        )
+
     def check(self, sections: dict[str, str], metadata: dict) -> list[AtsIssue]:
         text = _get_resume_text(sections)
 
         has_email = bool(self.EMAIL_PATTERN.search(text))
-        has_phone = any(
-            self._contains_phone(match.group())
-            for match in self.PHONE_CANDIDATE.finditer(text)
-        )
+        has_phone = self.has_phone(text)
 
         if has_email or has_phone:
             return []

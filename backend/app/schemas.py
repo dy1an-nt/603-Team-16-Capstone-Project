@@ -186,11 +186,9 @@ class ExportRequest(BaseModel):
 
     @field_validator("phone")
     @classmethod
-    def phone_shape(cls, v: str | None) -> str | None:
-        # Digits with the usual separators, e.g. "(555) 019-4420" or "+1 555.019.4420",
-        # in the digit range the ATS contact rule accepts (ats_scorer._is_phone).
-        if v and not (
-            re.fullmatch(r"\+?[0-9 ().-]+", v) and 10 <= sum(c.isdigit() for c in v) <= 15
-        ):
-            raise ValueError("Enter a phone number with 10 to 15 digits, including the area code.")
+    def phone_characters(cls, v: str | None) -> str | None:
+        # Digits with the usual separators, e.g. "(555) 019-4420" or "+1 555.019.4420".
+        # The router also checks the ATS contact rule can read it.
+        if v and not re.fullmatch(r"\+?[0-9 ().-]+", v):
+            raise ValueError("Enter a phone number using digits, spaces, ( ) . - or +.")
         return v or None
