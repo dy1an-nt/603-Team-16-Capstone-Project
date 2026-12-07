@@ -29,7 +29,8 @@ def normalize(term: str) -> str:
 
 def _term_pattern(term: str) -> str:
     """A plural and its singular count as the same term, so "REST APIs"
-    matches "REST API" and "code review" matches "code reviews"."""
+    matches "REST API" and "code review" matches "code reviews". A hyphen and
+    a space count as the same, so "problem solving" matches "problem-solving"."""
     t = normalize(term)
     last = term.strip().split()[-1] if term.strip() else ""
     # All-caps acronyms keep their s: "CSS" must not shrink to "CS".
@@ -38,7 +39,8 @@ def _term_pattern(term: str) -> str:
         t = t[:-1]
     # Short terms get no ending, so "Go" does not match "goes".
     ending = "(?:s|es)?" if len(t) >= 3 else ""
-    return rf"(?<![a-z0-9]){re.escape(t)}{ending}(?![a-z0-9])"
+    body = "[ -]".join(re.escape(part) for part in re.split(r"[ -]", t))
+    return rf"(?<![a-z0-9]){body}{ending}(?![a-z0-9])"
 
 
 def contains(text: str, term: str) -> bool:

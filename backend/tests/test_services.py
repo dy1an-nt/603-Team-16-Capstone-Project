@@ -282,6 +282,14 @@ def test_match_counts_plural_and_singular_as_the_same_term():
     assert report.matched == ["REST APIs", "data pipelines", "code review"]
 
 
+def test_match_counts_hyphen_and_space_as_the_same():
+    report = match_scorer.keyword_report(
+        "Strong problem-solving skills. Built real time dashboards.",
+        ["problem solving", "real-time"],
+    )
+    assert report.matched == ["problem solving", "real-time"]
+
+
 def test_match_plural_rule_keeps_acronyms_and_short_terms_exact():
     report = match_scorer.keyword_report(
         "B.S. in CS. Wrote services in Golang. Deployed with Postgres.",
