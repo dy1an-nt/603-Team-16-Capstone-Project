@@ -2,8 +2,6 @@
 
 Web app that scans a resume, scores it for ATS compatibility, compares it against a job description, and uses an LLM to suggest grounded rewrites.
 
-> Project name is a placeholder until the team picks one.
-
 ## Team
 
 | Name | Role |
