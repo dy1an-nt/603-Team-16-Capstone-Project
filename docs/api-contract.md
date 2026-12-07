@@ -472,6 +472,30 @@ The PDF is the DOCX rendered by LibreOffice (`LIBREOFFICE_PATH`).
 Errors: `404`, `422` any other `fmt`, `503` for `pdf` when LibreOffice is
 missing or the conversion fails.
 
+Every download also clears two ATS issues the rewrites cannot: dates are
+rewritten in the resume's most used format (`mixed_date_formats`), and pasted
+symbol-font bullets become `•` while other unreadable characters are dropped
+(`unusual_symbols`).
+
+### POST /revisions/{id}/export (FR-19)
+
+The same download, with contact details the resume text lacks, for a resume
+flagged `missing_contact_info`. `email` and `phone` are optional. They are
+added on a line under the first line and are never stored. POST keeps them out
+of the URL.
+
+```http
+POST /revisions/44/export
+Content-Type: application/json
+
+{ "fmt": "docx", "email": "jane@example.com", "phone": "(555) 019-4420" }
+```
+
+`200 OK`, the same file download as `GET`.
+
+Errors: as `GET`, plus `422` for an invalid email or a phone without 10 to 15
+digits.
+
 ## Assumptions
 
 Picked where the report left a choice open. Raise any of these with the team

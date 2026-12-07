@@ -5,7 +5,7 @@ import io
 import pytest
 from docx import Document
 
-from app.services import exporter
+from app.services import ats_scorer, exporter, parser
 
 RESUME = "Jane Doe\njane@example.com\n\nSkills\nPython, SQL, C++ & Go"
 
@@ -166,3 +166,94 @@ def test_pdf_unavailable_without_libreoffice(monkeypatch):
 
     with pytest.raises(exporter.ExportUnavailable):
         exporter.build(RESUME, "pdf")
+
+
+def test_clean_symbols_turns_symbol_font_bullets_into_plain_bullets():
+    text = "Experience\n Built APIs\n  Wrote tests"
+
+    assert exporter.clean_symbols(text) == "Experience\n• Built APIs\n  • Wrote tests"
+
+
+def test_clean_symbols_drops_icons_and_unreadable_characters():
+    text = "Jane Doe  jane@example.com  555� (cid:12)\x07end"
+
+    cleaned = exporter.clean_symbols(text)
+
+    assert cleaned == "Jane Doe jane@example.com 555end"
+    assert not parser.has_unusual_symbols(cleaned)
+
+
+def test_clean_symbols_keeps_ordinary_text():
+    text = "Café, C++ & Go • 50% faster – 2024"
+
+    assert exporter.clean_symbols(text) == text
+
+
+def test_unify_dates_uses_the_most_common_format():
+    text = "Intern, June 2025 - September 2025\nTA, 09/2024 - 06/2025\nGrad: June 2027"
+
+    assert exporter.unify_dates(text) == (
+        "Intern, June 2025 - September 2025\nTA, September 2024 - June 2025\nGrad: June 2027"
+    )
+
+
+def test_unify_dates_keeps_abbreviated_month_names():
+    text = "Jan 2024 - Mar 2024, Sep 2023, 2022-11"
+
+    assert exporter.unify_dates(text) == "Jan 2024 - Mar 2024, Sep 2023, Nov 2022"
+
+
+def test_unify_dates_rewrites_month_names_when_numbers_win():
+    text = "01/2024 - 03/2024, 05/2023, June 2022"
+
+    assert exporter.unify_dates(text) == "01/2024 - 03/2024, 05/2023, 06/2022"
+
+
+def test_unify_dates_leaves_one_format_and_dateless_text_alone():
+    for text in ["June 2025 - May 2026", "09/2024 - 06/2025", "No dates here", ""]:
+        assert exporter.unify_dates(text) == text
+
+
+def test_unify_dates_clears_the_ats_rule():
+    sections = {"experience": exporter.unify_dates("June 2025\n09/2024\n2023-01")}
+
+    assert ats_scorer.MixedDateFormatsRule().check(sections, {}) == []
+
+
+def test_add_contact_goes_under_the_name():
+    text = "\nJane Doe\nExperience"
+
+    assert exporter.add_contact(text, "jane@example.com", "(555) 019-4420") == (
+        "\nJane Doe\njane@example.com | (555) 019-4420\nExperience"
+    )
+
+
+def test_add_contact_with_nothing_given_or_empty_text():
+    assert exporter.add_contact("Jane Doe", None, "") == "Jane Doe"
+    assert exporter.add_contact("", "jane@example.com") == "jane@example.com"
+    assert exporter.add_contact("Jane Doe", phone="555 019 4420") == "Jane Doe\n555 019 4420"
+
+
+def test_prepare_clears_three_ats_issues():
+    text = "Jane Doe\nExperience\n Built APIs, June 2025 - 09/2025\nSkills\nPython"
+    prepared = exporter.prepare(text, email="jane@example.com")
+    sections = parser.split_sections(prepared)
+    metadata = {"has_unusual_symbols": parser.has_unusual_symbols(prepared)}
+
+    _, issues = ats_scorer.score(sections, metadata)
+    rules = {issue.rule for issue in issues}
+
+    assert not rules & {"missing_contact_info", "mixed_date_formats", "unusual_symbols"}
+
+
+def test_unify_dates_leaves_full_dates_alone_but_keeps_ranges():
+    text = "June 2025 - July 2025\nCertified 12/10/2024, renewed 2019-12-05\nTA 09/2024-06/2025"
+
+    assert exporter.unify_dates(text) == (
+        "June 2025 - July 2025\nCertified 12/10/2024, renewed 2019-12-05\n"
+        "TA September 2024-June 2025"
+    )
+
+
+def test_clean_symbols_keeps_words_apart_when_an_icon_separated_them():
+    assert exporter.clean_symbols("JavaPythonGo") == "Java Python Go"

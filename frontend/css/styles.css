@@ -312,4 +312,7 @@ a.button:hover { filter: brightness(.93); }
 .revision-downloads { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 16px; }
 .revision-downloads h4 { margin: 0 0 4px; }
 .revision-downloads > .muted { margin: 0 0 8px; }
+.revision-contact { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 0 0 12px; }
+.revision-contact > .muted { flex-basis: 100%; margin: 0 0 8px; }
+.contact-field { flex: 1 1 14rem; margin: 0; max-width: 22rem; }
 .revision-panel > h3 { margin-top: 8px; }

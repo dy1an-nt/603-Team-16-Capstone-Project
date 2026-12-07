@@ -820,3 +820,45 @@ def test_export_requires_authentication(client):
     response = client.get("/revisions/1/export")
 
     assert response.status_code == 401
+
+
+def test_export_post_adds_contact_details_to_the_file(client):
+    user = register(client)
+    headers = login(client)
+    revision = create_revision(client, headers, user["id"])
+
+    response = client.post(
+        f"/revisions/{revision['id']}/export",
+        headers=headers,
+        json={"fmt": "txt", "email": "jane.doe@example.com", "phone": "(555) 019-4420"},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.text.startswith(
+        "Jane Doe\njane.doe@example.com | (555) 019-4420\njane@example.com\n"
+    )
+    assert "jane.doe@example.com" not in str(response.headers)
+
+
+def test_export_post_rejects_a_bad_phone_or_email(client):
+    user = register(client)
+    headers = login(client)
+    revision = create_revision(client, headers, user["id"])
+
+    for body in [{"phone": "555-0194"}, {"phone": "call me"}, {"email": "not-an-email"}]:
+        response = client.post(f"/revisions/{revision['id']}/export", headers=headers, json=body)
+        assert response.status_code == 422, body
+
+
+def test_export_post_hides_another_users_revision(client):
+    ann = register(client)
+    register(client, BOB)
+    revision = create_revision(client, login(client), ann["id"])
+
+    response = client.post(
+        f"/revisions/{revision['id']}/export",
+        headers=login(client, BOB),
+        json={"email": "bob@example.com"},
+    )
+
+    assert response.status_code == 404
