@@ -2,6 +2,16 @@
 
 Web app that scans a resume, scores it for ATS compatibility, compares it against a job description, and uses an LLM to suggest grounded rewrites.
 
+What a user can do:
+
+- Upload a PDF or DOCX resume and get a rule-based ATS score with the issues behind it.
+- Paste a job description for a match score that combines keyword and semantic similarity.
+- Review LLM rewrite suggestions. A grounding check in code flags any new skill, number, or name not in the original resume.
+- Accept or reject each suggestion, then download the revised resume as DOCX or PDF.
+- Revisit past analyses in History.
+
+Scoring never calls the LLM, so uploads and ATS scores still work when Groq is down. Requirements (`FR-*`, `NFR-*`) are defined in [docs/design-report.md](docs/design-report.md), and the endpoints in [docs/api-contract.md](docs/api-contract.md).
+
 ## Team
 
 | Name | Role |
@@ -17,34 +27,43 @@ Web app that scans a resume, scores it for ATS compatibility, compares it agains
 | --- | --- |
 | Frontend | HTML, CSS, vanilla JavaScript (no build step) |
 | Backend | Python 3.11+, FastAPI |
-| LLM | `openai/gpt-oss-120b` via Groq API |
+| LLM | `openai/gpt-oss-120b` via Groq API, `openai/gpt-oss-20b` as fallback |
 | Parsing | pdfplumber, python-docx |
-| Similarity | Sentence Transformers (`all-MiniLM-L6-v2`) |
-| Database | PostgreSQL 16 |
+| Similarity | Sentence Transformers (`all-MiniLM-L6-v2`, CPU-only torch) |
+| Export | python-docx, LibreOffice (headless) for PDF |
+| Database | PostgreSQL 16 (Neon in production) |
+| Hosting | Google Cloud Run, built from the root `Dockerfile` |
 
 ## Repo layout
 
 ```
 backend/
   app/
-    main.py          FastAPI app, router registration
+    main.py          FastAPI app, routers, serves frontend/
     config.py        Settings loaded from .env
     db.py            Database connection
+    repositories.py  All SQL, with per-user ownership checks
+    security.py      Password hashing and JWT auth
     routers/         One file per API area (auth, resumes, analyses, revisions)
-    services/        Core logic: parser, ATS scorer, match scorer, LLM, grounding
-    schemas.py       Pydantic request/response models
-  tests/             pytest tests
+    services/        Core logic: parsing, ATS and match scoring, LLM, revision, grounding, export
+    schemas.py       Pydantic request/response and LLM output models
+  tests/             pytest tests, fixtures/ holds synthetic resumes
   requirements.txt
 db/
   schema.sql         PostgreSQL tables
+  migrations/        ALTER TABLE scripts for existing databases, applied by hand
 frontend/
-  index.html
+  index.html         Single-page app
+  privacy.html
   css/
-  js/
-docs/                Report, diagrams, meeting notes
+  js/                api.js (fetch wrapper), router, pages
+docs/                Design report, API contract, status reports
 scripts/
   py.mjs             Runs backend/.venv Python for the npm scripts
-package.json         npm scripts (no npm packages)
+.github/             CI workflow, PR and issue templates
+Dockerfile           Cloud Run image
+neon.ts              Neon project config
+package.json         npm scripts, plus the Neon CLI packages
 ```
 
 ## Local setup
@@ -52,7 +71,7 @@ package.json         npm scripts (no npm packages)
 ### 1. Prerequisites
 
 - Python 3.11+
-- Node.js 18+ (for the `npm run` shortcuts below; no npm packages are installed)
+- Node.js 18+ (for the `npm run` shortcuts below; `npm install` is only needed for the Neon CLI)
 - PostgreSQL 16 installed locally ([download](https://www.postgresql.org/download/); macOS: `brew install postgresql@16`)
 - A Groq API key from https://console.groq.com
 - LibreOffice, for PDF download and DOCX page counts (macOS: `brew install --cask libreoffice`). The app runs without it, but **Download .pdf** returns an error. If `soffice` is not on your `PATH`, set `LIBREOFFICE_PATH` in `.env`.
@@ -79,6 +98,14 @@ psql -U resume -d resume_reviewer -f db/schema.sql
 On macOS with Homebrew, use your system username instead of `postgres` for the first two commands. If you change the user or password, update `DATABASE_URL` in `.env`.
 
 To reset the tables later, rerun the last command (the schema uses `IF NOT EXISTS`, so drop tables first if you need a clean slate).
+
+Because of `IF NOT EXISTS`, rerunning `schema.sql` does not add new columns to tables you already have. If your database predates a file in `db/migrations/`, apply it by hand:
+
+```bash
+psql -U resume -d resume_reviewer -f db/migrations/001_add_parsing_metadata.sql
+```
+
+A 500 error with `UndefinedColumn` in the backend log usually means a migration is missing. The scripts use `IF NOT EXISTS`, so running one twice is safe.
 
 #### Using Neon instead of local PostgreSQL
 
@@ -155,6 +182,10 @@ ruff check . && pytest           # lint and tests
 ```
 
 </details>
+
+## Deployment
+
+Production runs on Cloud Run (service `resume-reviewer`, `us-west1`) against the Neon `production` branch. `gcloud run deploy --source .` builds the root `Dockerfile`, which installs LibreOffice and bakes the MiniLM model into the image. Only `main` is deployed, after CI passes, and the team lead runs the deploy. The full steps, environment variables, and rollback are in section 11 of [docs/design-report.md](docs/design-report.md).
 
 ## Workflow
 
