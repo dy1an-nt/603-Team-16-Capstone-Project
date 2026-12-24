@@ -5,9 +5,10 @@ Operating rules for every AI coding agent in this repository: Claude Code
 rules here bind both tools. Edit rules here, not in `CLAUDE.md`, so the two
 never drift apart.
 
-This is a four-person team project. Several people run agents against the
-same GitHub repo at the same time, so the branch rules in section 2 matter
-more than anything else in this file.
+This began as a four-person class project. The class is over, and Dylan now
+owns and maintains it alone. "The owner" below means Dylan. Several agent
+sessions can still run against this repo at the same time, so the branch rules
+in section 2 matter more than anything else in this file.
 
 ## 1. What this project is
 
@@ -26,7 +27,7 @@ Sources of truth, in order:
 2. The code itself: `backend/requirements.txt` for installed libraries,
    `db/schema.sql` for tables, `backend/app/schemas.py` for API and LLM
    shapes, neighboring modules for patterns.
-3. `README.md` for setup and commands, `CONTRIBUTING.md` for team workflow.
+3. `README.md` for setup and commands, `CONTRIBUTING.md` for workflow.
 
 Do not copy route lists, table lists, or folder trees into this file or
 into new docs. Copies go stale. Point at the file that owns the fact.
@@ -48,26 +49,26 @@ Before the first edit of a session:
    Prefixes match `CONTRIBUTING.md`: `feature/`, `fix/`, `docs/`, `chore/`.
    Use lowercase and hyphens, e.g. `feature/ats-scorer`, `fix/pdf-empty-text`.
 3. If you are already on a feature branch, confirm it is the branch for this
-   task. If it belongs to a different task or a teammate, ask before
-   touching it.
+   task. If it belongs to a different task, ask before touching it.
 4. If `git status` shows uncommitted changes you did not make, leave them
-   alone. They are someone's work in progress. Ask before stashing,
-   committing, or discarding them.
+   alone. They may be the owner's or another session's work in progress. Ask
+   before stashing, committing, or discarding them.
 
 While working:
 
 - One task, one branch, one pull request. Do not mix unrelated changes into
   a branch because it is already open.
-- Never commit to `main`, push to `main`, or merge a pull request.
+- Never commit to `main` or push to `main`. Merge a pull request only when the
+  owner asks for that merge and CI has passed.
 - Never delete a branch, local or remote, including after its pull request
-  merges. The team keeps merged branches.
+  merges. Merged branches are kept.
 - Never force push, `git reset --hard`, or rebase a branch that has been
-  pushed, unless the human asked for that exact command. Teammates may have
-  pulled it.
+  pushed, unless the human asked for that exact command. Another session may
+  have pulled it.
 - To pick up new work from `main`, merge it in:
   `git fetch origin && git merge origin/main`. Resolve conflicts by reading
   both sides. Never resolve a conflict by blindly taking "ours" or
-  "theirs" on a file someone else owns.
+  "theirs".
 - Running two agent sessions at once? Give each its own worktree so they
   cannot overwrite each other:
   `git worktree add ../rr-<task> -b feature/<task> origin/main`.
@@ -80,13 +81,13 @@ without waiting to be asked:
 3. Open a pull request into `main` with `gh pr create --base main`. Fill in
    `.github/pull_request_template.md`: what changed, requirement IDs, how
    to test, and the checklist. List any check that did not run, any
-   schema SQL teammates must apply, and any assumptions you made.
+   schema SQL that must be applied by hand, and any assumptions you made.
 4. Report the pull request link to the human.
 
 Do not push or open a pull request while a check is failing or the work is
 partial. If the human wants an early look, open it as a draft
-(`gh pr create --draft`) and say what is unfinished. Never merge your own
-pull request. A human teammate reviews and merges.
+(`gh pr create --draft`) and say what is unfinished. No approval on GitHub is
+needed. The owner decides when to merge.
 
 Commit messages follow `CONTRIBUTING.md`: short, present tense, one change,
 requirement ID when it helps (`Add grounding check (FR-18)`). Do not add
@@ -113,12 +114,12 @@ requests.
 - Smallest complete change that solves the task. No drive-by refactors,
   renames, or reformatting of lines you did not need to touch.
 - Found a second bug? Report it. Do not fold it into this diff.
-- Stay inside your task's area. Another teammate likely owns the file next
-  door this week. If the task truly needs a change elsewhere, say so in the
-  pull request description.
+- Stay inside your task's area. Another session may be working in the file next
+  door. If the task truly needs a change elsewhere, say so in the pull request
+  description.
 - Adding a dependency, changing the database schema, changing an API
   request or response shape, or reorganizing folders affects the whole
-  team. Explain why and get the human's OK first.
+  project. Explain why and get the owner's OK first.
 
 ## 5. Project rules
 
@@ -169,7 +170,7 @@ run, say so plainly. "Should work" is not a status.
    Plain `git diff` hides untracked files, so check `git status` too.
 5. Schema change? `db/schema.sql` uses `IF NOT EXISTS`, so editing it does
    not change an existing database. Say so in your summary and in the pull
-   request, with the SQL teammates must run.
+   request, with the SQL to run.
 6. Your report lists which checks ran, which passed, and which did not run.
 
 ## 7. When stuck
@@ -197,7 +198,7 @@ non-obvious pitfall, add one line here in the same pull request.
   setting. If the app hits the wrong database, check for a stale
   `.env.local` first.
 - `db/schema.sql` only creates missing tables. Edits to an existing table
-  need an `ALTER TABLE` statement shared with the team (section 6, item 5).
+  need an `ALTER TABLE` statement in the pull request (section 6, item 5).
   Those live in `db/migrations/` and are applied by hand. A 500 with
   `UndefinedColumn` in the backend log means one was never run locally.
 - `frontend/js/api.js` uses a relative `API_BASE` because FastAPI serves
@@ -243,7 +244,7 @@ non-obvious pitfall, add one line here in the same pull request.
 
 ## 10. What agents do not decide
 
-These belong to the team: product scope beyond the report, API contract
+These belong to the owner: product scope beyond the report, API contract
 changes, schema changes, new dependencies, scoring weights, anything that
 costs money, deploys, and merging to `main`. If the report is unclear on
 something small, pick the simplest option, do it, and write the assumption

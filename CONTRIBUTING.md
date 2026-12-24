@@ -34,7 +34,7 @@ Reference the requirement when it helps: `Add grounding check (FR-18)`.
 1. Push your branch and open a PR into `main`.
 2. Fill in the PR template.
 3. CI (lint + tests) must pass.
-4. At least one teammate reviews and approves.
+4. Read the diff yourself. No approval from anyone else is needed.
 5. Squash and merge. Keep the branch after it merges; do not delete it.
 
 Keep PRs small. One feature or fix per PR is easier to review than a week of work at once.
@@ -52,4 +52,3 @@ That runs ruff and then pytest from the repo root. See the npm scripts table in 
 - Never commit `.env`, API keys, or real resumes with personal info.
 - Test resumes go in `backend/tests/fixtures/` and must be synthetic or anonymized.
 - New backend logic in `services/` needs at least one unit test.
-- Post progress or blockers in Discord at least once a week.

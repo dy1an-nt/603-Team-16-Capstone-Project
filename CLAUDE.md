@@ -29,5 +29,4 @@ session opened on `main`, create a feature branch before the first edit.
 
 An implementing session does not sign off on its own work. Before pushing
 and opening the pull request, run `/code-review` on the branch and fix or
-answer each finding. A teammate's review on GitHub is still required to
-merge.
+answer each finding. This replaces a teammate's review, so do not skip it.
