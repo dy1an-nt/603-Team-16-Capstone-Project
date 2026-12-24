@@ -14,6 +14,8 @@ Scoring never calls the LLM, so uploads and ATS scores still work when Groq is d
 
 ## Team
 
+Built by four students for CSC 603. Dylan has maintained it alone since the class ended.
+
 | Name | Role |
 | --- | --- |
 | Dylan | Team lead, full stack |
@@ -185,13 +187,13 @@ ruff check . && pytest           # lint and tests
 
 ## Deployment
 
-Production runs on Cloud Run (service `resume-reviewer`, `us-west1`) against the Neon `production` branch. `gcloud run deploy --source .` builds the root `Dockerfile`, which installs LibreOffice and bakes the MiniLM model into the image. Only `main` is deployed, after CI passes, and the team lead runs the deploy. The full steps, environment variables, and rollback are in section 11 of [docs/design-report.md](docs/design-report.md).
+Production runs on Cloud Run (service `resume-reviewer`, `us-west1`) against the Neon `production` branch. `gcloud run deploy --source .` builds the root `Dockerfile`, which installs LibreOffice and bakes the MiniLM model into the image. Only `main` is deployed, after CI passes, and Dylan runs the deploy. The full steps, environment variables, and rollback are in section 11 of [docs/design-report.md](docs/design-report.md).
 
 ## Workflow
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for branching, commits, and pull requests.
 
-Short version: nobody, human or AI, commits to `main`. Every task gets its own branch off the latest `main` and lands through a reviewed pull request.
+Short version: nobody, human or AI, commits to `main`. Every task gets its own branch off the latest `main` and lands through a pull request with passing CI.
 
 ```bash
 git fetch origin
@@ -200,7 +202,7 @@ git switch -c feature/your-task origin/main
 
 ## Working with AI agents
 
-The team uses two coding agents. Both follow the same rules.
+The project uses two coding agents. Both follow the same rules.
 
 | Tool | Model | Reads |
 | --- | --- | --- |
@@ -212,13 +214,13 @@ The team uses two coding agents. Both follow the same rules.
 What the agents are told to do:
 
 - **Check the branch first.** If a session starts on `main`, the agent creates a feature branch before editing anything.
-- **Stay on their own branch.** No commits or pushes to `main`, no merging, no force pushes, and no touching a teammate's branch or uncommitted work without asking.
-- **Open their own PRs.** When a task is done and checks pass, the agent commits, pushes its feature branch, and opens a PR into `main` with the template filled in. A teammate reviews and merges. Agents never merge.
+- **Stay on their own branch.** No commits or pushes to `main`, no force pushes, and no touching another task's branch or uncommitted work without asking.
+- **Open their own PRs.** When a task is done and checks pass, the agent commits, pushes its feature branch, and opens a PR into `main` with the template filled in. No approval on GitHub is needed. An agent merges only when Dylan asks for that merge.
 - **Keep diffs small.** One task per branch. Unrelated bugs get reported, not quietly fixed in the same PR.
 - **Prove it works.** `npm run check` (ruff and pytest) passes, the changed flow is actually run, and the report says which checks ran and which could not.
-- **Flag team decisions.** Schema changes, new dependencies, API shape changes, and scoring weights need a human OK.
+- **Flag big decisions.** Schema changes, new dependencies, API shape changes, and scoring weights need Dylan's OK.
 
-Tips for teammates:
+Tips:
 
 - Start each agent session by naming the task and its requirement IDs, e.g. "Build the ATS rule scorer, FR-9 and FR-10."
 - Running two agents at once? Give each its own worktree so they don't overwrite each other:
@@ -227,7 +229,7 @@ Tips for teammates:
   git worktree add ../rr-ats-scorer -b feature/ats-scorer origin/main
   ```
 
-- Read your agent's PR before you ask a teammate to review it. You own every line in it, including the ones the agent wrote.
+- Read your agent's PR before you merge it. You own every line in it, including the ones the agent wrote.
 - When an agent hits a non-obvious pitfall, add one line to the Sharp edges section of `AGENTS.md` so the next session avoids it.
 
 ## Milestones
